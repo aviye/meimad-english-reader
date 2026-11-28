@@ -1,0 +1,468 @@
+import { CheckCircle2, HelpCircle, Moon, RotateCcw, Sliders, Sun, Volume2, X } from 'lucide-react';
+import { LEVEL_FILTER_OPTIONS, MistakeRecord, TIMER_PRESETS, UserSettings } from '../types/story';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  settings: UserSettings;
+  onClose: () => void;
+  onUpdateSettings: (partial: Partial<UserSettings>) => void;
+  onOpenTutorial: () => void;
+}
+
+export function SettingsModal({
+  isOpen,
+  settings,
+  onClose,
+  onUpdateSettings,
+  onOpenTutorial,
+}: SettingsModalProps) {
+  if (!isOpen) return null;
+
+  const isCustomTimer = !TIMER_PRESETS.some((p) => p.seconds === settings.timerSeconds);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="הגדרות תרגול"
+    >
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <Sliders className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+            <h2 className="text-lg font-bold text-stone-900 dark:text-slate-100">
+              הגדרות תרגול
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-200/70 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800"
+            aria-label="סגור הגדרות"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-6">
+          {/* Difficulty level filter */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              רמת קושי של הסיפורים
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              בחר קטגוריית אוצר מילים מועדפת לתרגול
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {LEVEL_FILTER_OPTIONS.map((opt) => {
+                const active = settings.selectedLevel === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onUpdateSettings({ selectedLevel: opt.value })}
+                    className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {opt.labelHe}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Timer presets */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              טיימר לסיפור
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              בחר משך זמן לכל סיפור או תרגל ללא הגבלה
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {TIMER_PRESETS.map((preset) => {
+                const active = settings.timerSeconds === preset.seconds;
+                return (
+                  <button
+                    key={preset.seconds}
+                    type="button"
+                    onClick={() => onUpdateSettings({ timerSeconds: preset.seconds })}
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {preset.labelHe}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-slate-300">
+                <span>זמן מותאם אישית</span>
+                <span className="font-num text-teal-700 dark:text-teal-400">
+                  {settings.timerSeconds === 0
+                    ? 'ללא הגבלה'
+                    : `${Math.floor(settings.timerSeconds / 60)}:${String(
+                        settings.timerSeconds % 60
+                      ).padStart(2, '0')} דקות`}
+                  {isCustomTimer ? ' (מותאם)' : ''}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={30}
+                max={600}
+                step={30}
+                value={settings.timerSeconds === 0 ? 180 : settings.timerSeconds}
+                onChange={(e) =>
+                  onUpdateSettings({ timerSeconds: Number(e.target.value) })
+                }
+                className="mt-2.5 w-full accent-teal-700 cursor-pointer"
+                aria-label="זמן מותאם אישית בשניות"
+              />
+            </div>
+          </div>
+
+          {/* Font scale */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-stone-800 dark:text-slate-200">
+                גודל טקסט לקריאה
+              </span>
+              <span className="font-num text-xs font-bold text-teal-700 dark:text-teal-400">
+                {Math.round(settings.fontScale * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.85}
+              max={1.45}
+              step={0.05}
+              value={settings.fontScale}
+              onChange={(e) =>
+                onUpdateSettings({ fontScale: Number(e.target.value) })
+              }
+              className="mt-2 w-full accent-teal-700 cursor-pointer"
+              aria-label="התאמת גודל טקסט"
+            />
+          </div>
+
+          {/* Toggles */}
+          <div className="space-y-2.5">
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  מצב ללא מחסן מילים (אתגר)
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  הסתר את רשימת הפירושים בעברית בזמן הקריאה
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.challengeMode}
+                onChange={(e) =>
+                  onUpdateSettings({ challengeMode: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  הסתר כותרות והנחיה בעברית (אתגר נוסף)
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  קרא את הטקסט באנגלית בלי לדעת מראש על מה הסיפור
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.hideHebrewTitles}
+                onChange={(e) =>
+                  onUpdateSettings({ hideHebrewTitles: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="flex items-center gap-2.5">
+                {settings.darkMode ? (
+                  <Moon className="h-4 w-4 text-teal-400" />
+                ) : (
+                  <Sun className="h-4 w-4 text-amber-600" />
+                )}
+                <div>
+                  <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                    מצב כהה (Dark Mode)
+                  </p>
+                  <p className="text-xs text-stone-500 dark:text-slate-400">
+                    נוח לקריאה בשעות הערב
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.darkMode}
+                onChange={(e) =>
+                  onUpdateSettings({ darkMode: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="flex items-center gap-2.5">
+                <Volume2 className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                <div>
+                  <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                    צלילי משוב ורטט עדין
+                  </p>
+                  <p className="text-xs text-stone-500 dark:text-slate-400">
+                    השמע צליל קצר בעת בדיקת תשובה
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.soundAndHapticsEnabled}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    soundAndHapticsEnabled: e.target.checked,
+                  })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenTutorial();
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+            <span>פתח מדריך למשתמש</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            סיום ושמירה
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface MistakesReviewModalProps {
+  isOpen: boolean;
+  mistakes: MistakeRecord[];
+  onClose: () => void;
+  onPracticeMistake: (mistake: MistakeRecord) => void;
+}
+
+export function MistakesReviewModal({
+  isOpen,
+  mistakes,
+  onClose,
+  onPracticeMistake,
+}: MistakesReviewModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="שאלות לחזרה"
+    >
+      <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-slate-800">
+          <div>
+            <h2 className="text-lg font-bold text-stone-900 dark:text-slate-100">
+              שאלות לחזרה ({mistakes.length})
+            </h2>
+            <p className="text-xs text-stone-500 dark:text-slate-400">
+              תרגל שוב שאלות שטעית בהן; מענה נכון יסיר אותן מהרשימה
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-200/70 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800"
+            aria-label="סגור רשימת חזרה"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {mistakes.length === 0 ? (
+          <div className="py-12 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+            <p className="mt-3 text-base font-bold text-stone-800 dark:text-slate-100">
+              כל הכבוד! אין כרגע שאלות לחזרה
+            </p>
+            <p className="mt-1 text-sm text-stone-500 dark:text-slate-400">
+              המשך לתרגל סיפורים חדשים; טעויות עתידיות יישמרו כאן לחזרה נוחה.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {mistakes.map((m) => (
+              <div
+                key={`${m.storyId}_${m.questionId}`}
+                className="rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
+                      {m.storyTitleHe}
+                    </p>
+                    <p
+                      dir="ltr"
+                      className="font-reading text-sm font-semibold text-stone-900 dark:text-slate-100"
+                    >
+                      {m.promptEn}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onPracticeMistake(m)}
+                    className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+                  >
+                    תרגל שאלה זו
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-stone-600 dark:text-slate-400">
+                  {m.explanationHe}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ResetConfirmModalProps {
+  isOpen: boolean;
+  onCancel: () => void;
+  onConfirmReset: () => void;
+}
+
+export function ResetConfirmModal({
+  isOpen,
+  onCancel,
+  onConfirmReset,
+}: ResetConfirmModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="איפוס התקדמות"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2.5 text-rose-700 dark:text-rose-400">
+          <RotateCcw className="h-5 w-5" />
+          <h2 className="text-lg font-bold">איפוס נתונים והתקדמות</h2>
+        </div>
+        <p className="mt-2.5 text-sm leading-relaxed text-stone-700 dark:text-slate-300">
+          האם אתה בטוח שברצונך לאפס את הניקוד, הרצף, אחוזי הדיוק, רשימת הטעויות
+          והיסטוריית הסיפורים שכבר ראית? לא ניתן לבטל פעולה זו.
+        </p>
+
+        <div className="mt-5 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[44px] rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            ביטול
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmReset}
+            className="min-h-[44px] rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700 cursor-pointer"
+          >
+            אפס הכל
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface CycleCompletedModalProps {
+  isOpen: boolean;
+  totalStories: number;
+  onStartFreshCycle: () => void;
+  onAllowRepeats: () => void;
+}
+
+export function CycleCompletedModal({
+  isOpen,
+  totalStories,
+  onStartFreshCycle,
+  onAllowRepeats,
+}: CycleCompletedModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="השלמת את כל הסיפורים"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2 className="h-6 w-6" />
+          <h2 className="text-lg font-bold">סיימת את כל {totalStories} הסיפורים!</h2>
+        </div>
+        <p className="mt-2.5 text-sm leading-relaxed text-stone-700 dark:text-slate-300">
+          כל הכבוד על ההתמדה! קראת ותרגלת את כל מאגר הסיפורים בסבב הנוכחי. בחר
+          כיצד תרצה להמשיך:
+        </p>
+
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onStartFreshCycle}
+            className="min-h-[48px] w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            התחל סבב חדש (שמור על הניקוד)
+          </button>
+          <button
+            type="button"
+            onClick={onAllowRepeats}
+            className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            אפשר חזרה אקראית על סיפורים
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

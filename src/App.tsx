@@ -1,0 +1,838 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  BookmarkCheck,
+  Coffee,
+  HelpCircle,
+  RotateCcw,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { ALL_STORIES } from './data/stories';
+import { useStoryAudio } from './hooks/useStoryAudio';
+import {
+  AnswerOutcome,
+  LevelFilter,
+  MistakeRecord,
+  PresentedStory,
+  Story,
+  StoryQuestionResult,
+  UserSettings,
+} from './types/story';
+import { preparePresentedStory } from './utils/shuffle';
+import { playFeedbackSound } from './utils/soundFeedback';
+import {
+  DEFAULT_PERSISTED_STATE,
+  loadPersistedState,
+  PersistedState,
+  savePersistedState,
+} from './utils/storage';
+import {
+  HeaderProgressLine,
+  HeaderStatusStrip,
+  StatsOverviewModal,
+} from './components/StatsAndTimerBar';
+import { PassagePane } from './components/PassagePane';
+import { QuestionPane } from './components/QuestionPane';
+import {
+  CycleCompletedModal,
+  MistakesReviewModal,
+  ResetConfirmModal,
+  SettingsModal,
+} from './components/ModalsAndSheets';
+import { ConfettiBurst } from './components/ConfettiBurst';
+import {
+  StorySummaryModal,
+  StreakCelebrationModal,
+  SupportiveBreakModal,
+  TutorialModal,
+} from './components/GameplayModals';
+
+function getStoriesByLevel(stories: Story[], levelFilter: LevelFilter): Story[] {
+  if (levelFilter === 'ALL') return stories;
+  const filtered = stories.filter((s) => s.level === levelFilter);
+  return filtered.length > 0 ? filtered : stories;
+}
+
+function pickRandomStory(
+  stories: Story[],
+  seenIds: string[],
+  allowRepeats: boolean,
+  levelFilter: LevelFilter,
+  excludeStoryId?: string
+): { story: Story | null; cycleCompleted: boolean } {
+  const poolByLevel = getStoriesByLevel(stories, levelFilter);
+  const seenSet = new Set(seenIds);
+  const unseen = poolByLevel.filter((s) => !seenSet.has(s.id));
+
+  if (unseen.length > 0) {
+    const candidates =
+      unseen.length > 1 && excludeStoryId
+        ? unseen.filter((s) => s.id !== excludeStoryId)
+        : unseen;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    return { story: chosen, cycleCompleted: false };
+  }
+
+  if (!allowRepeats) {
+    return { story: null, cycleCompleted: true };
+  }
+
+  const pool =
+    poolByLevel.length > 1 && excludeStoryId
+      ? poolByLevel.filter((s) => s.id !== excludeStoryId)
+      : poolByLevel;
+  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? null;
+  return { story: chosen, cycleCompleted: false };
+}
+
+export default function App() {
+  const [persisted, setPersisted] = useState<PersistedState>(() => loadPersistedState());
+
+  const [currentStory, setCurrentStory] = useState<PresentedStory>(() => {
+    const initial = loadPersistedState();
+    const { story } = pickRandomStory(
+      ALL_STORIES,
+      initial.seenStoryIds,
+      initial.settings.allowRepeatsAfterCycle,
+      initial.settings.selectedLevel
+    );
+    return preparePresentedStory(story ?? ALL_STORIES[0]);
+  });
+
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [outcome, setOutcome] = useState<AnswerOutcome>({ status: 'unanswered' });
+  const [storyResults, setStoryResults] = useState<StoryQuestionResult[]>([]);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(
+    () => persisted.settings.timerSeconds
+  );
+  const [isReviewMode, setIsReviewMode] = useState(false);
+  const [storyChangedNotice, setStoryChangedNotice] = useState(false);
+
+  // Gameplay encouragement / support state
+  const [consecutiveErrors, setConsecutiveErrors] = useState(0);
+  const [celebratingStreak, setCelebratingStreak] = useState<number | null>(null);
+  const [confettiActive, setConfettiActive] = useState(false);
+  const [supportiveBreakOpen, setSupportiveBreakOpen] = useState(false);
+  const [isRestingView, setIsRestingView] = useState(false);
+
+  // Modals
+  const [tutorialOpen, setTutorialOpen] = useState(
+    () => !persisted.hasCompletedTutorial
+  );
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mistakesOpen, setMistakesOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [cycleModalOpen, setCycleModalOpen] = useState(false);
+
+  // Persist state to localStorage whenever it changes
+  useEffect(() => {
+    savePersistedState(persisted);
+  }, [persisted]);
+
+  // Sync Tailwind dark class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', persisted.settings.darkMode);
+  }, [persisted.settings.darkMode]);
+
+  // Brief indicator when a new story is loaded
+  useEffect(() => {
+    if (!storyChangedNotice) return;
+    const t = window.setTimeout(() => setStoryChangedNotice(false), 4500);
+    return () => window.clearTimeout(t);
+  }, [storyChangedNotice]);
+
+  // Auto-stop confetti overlay after burst
+  useEffect(() => {
+    if (!confettiActive) return;
+    const t = window.setTimeout(() => setConfettiActive(false), 3800);
+    return () => window.clearTimeout(t);
+  }, [confettiActive]);
+
+  const {
+    audioState,
+    togglePlayPause,
+    replay,
+    pronounceWord,
+    stop: stopAudio,
+  } = useStoryAudio(currentStory.sentences);
+
+  const currentQuestion =
+    currentStory.questions[questionIndex] ?? currentStory.questions[0];
+  const isLastQuestion = questionIndex >= currentStory.questions.length - 1;
+
+  const isAnyModalOpen =
+    tutorialOpen ||
+    summaryOpen ||
+    statsOpen ||
+    celebratingStreak !== null ||
+    supportiveBreakOpen ||
+    isRestingView ||
+    settingsOpen ||
+    mistakesOpen ||
+    resetConfirmOpen ||
+    cycleModalOpen;
+
+  const recordQuestionResult = useCallback(
+    (result: StoryQuestionResult) => {
+      setStoryResults((prev) => {
+        const filtered = prev.filter((r) => r.questionId !== result.questionId);
+        return [...filtered, result];
+      });
+    },
+    []
+  );
+
+  // Countdown timer loop
+  useEffect(() => {
+    if (
+      isReviewMode ||
+      persisted.settings.timerSeconds === 0 ||
+      outcome.status !== 'unanswered' ||
+      isAnyModalOpen
+    ) {
+      return;
+    }
+
+    if (remainingSeconds <= 0) {
+      setOutcome({
+        status: 'timed_out',
+        correctIndex: currentQuestion.correctIndex,
+      });
+      recordQuestionResult({
+        questionId: currentQuestion.id,
+        promptEn: currentQuestion.promptEn,
+        status: 'timed_out',
+        selectedOptionText: null,
+        correctOptionText:
+          currentQuestion.options[currentQuestion.correctIndex] ?? '',
+        explanationHe: currentQuestion.explanationHe,
+        pointsEarned: 0,
+      });
+      playFeedbackSound(false, persisted.settings.soundAndHapticsEnabled);
+      return;
+    }
+
+    const timerId = window.setInterval(() => {
+      setRemainingSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [
+    isReviewMode,
+    persisted.settings.timerSeconds,
+    persisted.settings.soundAndHapticsEnabled,
+    outcome.status,
+    remainingSeconds,
+    isAnyModalOpen,
+    currentQuestion,
+    recordQuestionResult,
+  ]);
+
+  const markStorySeen = useCallback((storyId: string) => {
+    setPersisted((prev) => {
+      if (prev.seenStoryIds.includes(storyId)) return prev;
+      return {
+        ...prev,
+        seenStoryIds: [...prev.seenStoryIds, storyId],
+      };
+    });
+  }, []);
+
+  const loadNextRandomStory = useCallback(
+    (
+      overrideSeenIds?: string[],
+      overrideAllowRepeats?: boolean,
+      overrideLevel?: LevelFilter
+    ) => {
+      stopAudio();
+      const seenIds = overrideSeenIds ?? persisted.seenStoryIds;
+      const allowRepeats =
+        overrideAllowRepeats ?? persisted.settings.allowRepeatsAfterCycle;
+      const level = overrideLevel ?? persisted.settings.selectedLevel;
+
+      const { story, cycleCompleted } = pickRandomStory(
+        ALL_STORIES,
+        seenIds,
+        allowRepeats,
+        level,
+        currentStory.id
+      );
+
+      if (cycleCompleted || !story) {
+        setCycleModalOpen(true);
+        return;
+      }
+
+      setIsReviewMode(false);
+      setIsRestingView(false);
+      setSummaryOpen(false);
+      setCurrentStory(preparePresentedStory(story));
+      setQuestionIndex(0);
+      setStoryResults([]);
+      setOutcome({ status: 'unanswered' });
+      setRemainingSeconds(persisted.settings.timerSeconds);
+      setStoryChangedNotice(true);
+    },
+    [
+      stopAudio,
+      persisted.seenStoryIds,
+      persisted.settings.allowRepeatsAfterCycle,
+      persisted.settings.selectedLevel,
+      persisted.settings.timerSeconds,
+      currentStory.id,
+    ]
+  );
+
+  const handleSelectOption = useCallback(
+    (selectedIdx: number) => {
+      if (outcome.status !== 'unanswered') return;
+
+      const isCorrect = selectedIdx === currentQuestion.correctIndex;
+      playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
+
+      if (!isReviewMode) {
+        markStorySeen(currentStory.id);
+      }
+
+      if (isCorrect) {
+        const bonus = isReviewMode
+          ? 0
+          : Math.min(10, persisted.stats.currentStreak * 2);
+        const pointsEarned = (isReviewMode ? 5 : 10) + bonus;
+        const nextStreak = persisted.stats.currentStreak + 1;
+
+        setConsecutiveErrors(0);
+        setOutcome({ status: 'correct', selectedIndex: selectedIdx, pointsEarned });
+
+        if (!isReviewMode) {
+          recordQuestionResult({
+            questionId: currentQuestion.id,
+            promptEn: currentQuestion.promptEn,
+            status: 'correct',
+            selectedOptionText: currentQuestion.options[selectedIdx] ?? null,
+            correctOptionText:
+              currentQuestion.options[currentQuestion.correctIndex] ?? '',
+            explanationHe: currentQuestion.explanationHe,
+            pointsEarned,
+          });
+        }
+
+        setPersisted((prev) => ({
+          ...prev,
+          stats: {
+            score: prev.stats.score + pointsEarned,
+            totalAnswered: prev.stats.totalAnswered + 1,
+            correctAnswered: prev.stats.correctAnswered + 1,
+            currentStreak: nextStreak,
+            bestStreak: Math.max(prev.stats.bestStreak, nextStreak),
+          },
+          mistakes: prev.mistakes.filter(
+            (m) =>
+              !(
+                m.storyId === currentStory.id &&
+                m.questionId === currentQuestion.id
+              )
+          ),
+        }));
+
+        if (!isReviewMode && nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
+          setConfettiActive(true);
+          setCelebratingStreak(nextStreak);
+        }
+      } else {
+        setOutcome({
+          status: 'incorrect',
+          selectedIndex: selectedIdx,
+          correctIndex: currentQuestion.correctIndex,
+        });
+
+        if (!isReviewMode) {
+          recordQuestionResult({
+            questionId: currentQuestion.id,
+            promptEn: currentQuestion.promptEn,
+            status: 'incorrect',
+            selectedOptionText: currentQuestion.options[selectedIdx] ?? null,
+            correctOptionText:
+              currentQuestion.options[currentQuestion.correctIndex] ?? '',
+            explanationHe: currentQuestion.explanationHe,
+            pointsEarned: 0,
+          });
+        }
+
+        const mistakeEntry: MistakeRecord = {
+          storyId: currentStory.id,
+          storyTitleHe: currentStory.titleHe,
+          questionId: currentQuestion.id,
+          promptEn: currentQuestion.promptEn,
+          wrongOptionText: currentQuestion.options[selectedIdx] ?? '',
+          correctOptionText:
+            currentQuestion.options[currentQuestion.correctIndex] ?? '',
+          explanationHe: currentQuestion.explanationHe,
+          timestamp: Date.now(),
+        };
+
+        setPersisted((prev) => {
+          const filtered = prev.mistakes.filter(
+            (m) =>
+              !(
+                m.storyId === currentStory.id &&
+                m.questionId === currentQuestion.id
+              )
+          );
+          return {
+            ...prev,
+            stats: {
+              ...prev.stats,
+              totalAnswered: prev.stats.totalAnswered + 1,
+              currentStreak: 0,
+            },
+            mistakes: [mistakeEntry, ...filtered],
+          };
+        });
+
+        const nextErrCount = consecutiveErrors + 1;
+        setConsecutiveErrors(nextErrCount);
+        if (!isReviewMode && nextErrCount >= 3 && nextErrCount % 3 === 0) {
+          setSupportiveBreakOpen(true);
+        }
+      }
+    },
+    [
+      outcome.status,
+      currentQuestion,
+      persisted.settings.soundAndHapticsEnabled,
+      persisted.stats.currentStreak,
+      isReviewMode,
+      markStorySeen,
+      currentStory.id,
+      currentStory.titleHe,
+      recordQuestionResult,
+      consecutiveErrors,
+    ]
+  );
+
+  const handleNextStep = useCallback(() => {
+    if (isReviewMode) {
+      setMistakesOpen(true);
+      return;
+    }
+
+    if (!isLastQuestion) {
+      setQuestionIndex((prev) => prev + 1);
+      setOutcome({ status: 'unanswered' });
+    } else {
+      if (!persisted.seenStoryIds.includes(currentStory.id)) {
+        markStorySeen(currentStory.id);
+      }
+      setSummaryOpen(true);
+    }
+  }, [
+    isReviewMode,
+    isLastQuestion,
+    persisted.seenStoryIds,
+    currentStory.id,
+    markStorySeen,
+  ]);
+
+  const handleUpdateSettings = useCallback(
+    (partial: Partial<UserSettings>) => {
+      setPersisted((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, ...partial },
+      }));
+      if (typeof partial.timerSeconds === 'number') {
+        setRemainingSeconds(partial.timerSeconds);
+      }
+      if (partial.selectedLevel && partial.selectedLevel !== persisted.settings.selectedLevel) {
+        loadNextRandomStory(
+          persisted.seenStoryIds,
+          persisted.settings.allowRepeatsAfterCycle,
+          partial.selectedLevel
+        );
+      }
+    },
+    [
+      persisted.settings.selectedLevel,
+      persisted.settings.allowRepeatsAfterCycle,
+      persisted.seenStoryIds,
+      loadNextRandomStory,
+    ]
+  );
+
+  const handleCloseTutorial = useCallback(() => {
+    setTutorialOpen(false);
+    setPersisted((prev) =>
+      prev.hasCompletedTutorial ? prev : { ...prev, hasCompletedTutorial: true }
+    );
+  }, []);
+
+  const handlePracticeMistake = useCallback(
+    (mistake: MistakeRecord) => {
+      const targetStory = ALL_STORIES.find((s) => s.id === mistake.storyId);
+      if (!targetStory) return;
+
+      const presented = preparePresentedStory(targetStory);
+      const qIdx = presented.questions.findIndex(
+        (q) => q.id === mistake.questionId
+      );
+      stopAudio();
+      setIsReviewMode(true);
+      setIsRestingView(false);
+      setCurrentStory(presented);
+      setQuestionIndex(qIdx >= 0 ? qIdx : 0);
+      setStoryResults([]);
+      setOutcome({ status: 'unanswered' });
+      setMistakesOpen(false);
+    },
+    [stopAudio]
+  );
+
+  const handleConfirmReset = useCallback(() => {
+    stopAudio();
+    const freshState: PersistedState = {
+      ...DEFAULT_PERSISTED_STATE,
+      settings: persisted.settings,
+      hasCompletedTutorial: true,
+    };
+    setPersisted(freshState);
+    setResetConfirmOpen(false);
+    setIsReviewMode(false);
+    setIsRestingView(false);
+    setConsecutiveErrors(0);
+    setSummaryOpen(false);
+    const { story } = pickRandomStory(
+      ALL_STORIES,
+      [],
+      persisted.settings.allowRepeatsAfterCycle,
+      persisted.settings.selectedLevel
+    );
+    setCurrentStory(preparePresentedStory(story ?? ALL_STORIES[0]));
+    setQuestionIndex(0);
+    setStoryResults([]);
+    setOutcome({ status: 'unanswered' });
+    setRemainingSeconds(persisted.settings.timerSeconds);
+    setStoryChangedNotice(true);
+  }, [stopAudio, persisted.settings]);
+
+  const handleStartFreshCycle = useCallback(() => {
+    setCycleModalOpen(false);
+    const levelPoolIds = new Set(
+      getStoriesByLevel(ALL_STORIES, persisted.settings.selectedLevel).map(
+        (s) => s.id
+      )
+    );
+    const remainingSeen =
+      persisted.settings.selectedLevel === 'ALL'
+        ? []
+        : persisted.seenStoryIds.filter((id) => !levelPoolIds.has(id));
+
+    setPersisted((prev) => ({ ...prev, seenStoryIds: remainingSeen }));
+    loadNextRandomStory(
+      remainingSeen,
+      persisted.settings.allowRepeatsAfterCycle,
+      persisted.settings.selectedLevel
+    );
+  }, [
+    loadNextRandomStory,
+    persisted.seenStoryIds,
+    persisted.settings.allowRepeatsAfterCycle,
+    persisted.settings.selectedLevel,
+  ]);
+
+  const handleAllowRepeats = useCallback(() => {
+    setCycleModalOpen(false);
+    setPersisted((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, allowRepeatsAfterCycle: true },
+    }));
+    loadNextRandomStory(
+      persisted.seenStoryIds,
+      true,
+      persisted.settings.selectedLevel
+    );
+  }, [
+    loadNextRandomStory,
+    persisted.seenStoryIds,
+    persisted.settings.selectedLevel,
+  ]);
+
+  const activePoolStories = useMemo(
+    () => getStoriesByLevel(ALL_STORIES, persisted.settings.selectedLevel),
+    [persisted.settings.selectedLevel]
+  );
+
+  const seenInActivePool = useMemo(() => {
+    const seenSet = new Set(persisted.seenStoryIds);
+    return activePoolStories.filter((s) => seenSet.has(s.id)).length;
+  }, [activePoolStories, persisted.seenStoryIds]);
+
+  const isAnswered = outcome.status !== 'unanswered';
+  const evidenceIndices = useMemo(
+    () => (isAnswered ? currentQuestion.evidenceSentenceIndices : []),
+    [isAnswered, currentQuestion.evidenceSentenceIndices]
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F7F5F0] text-stone-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <ConfettiBurst active={confettiActive} />
+
+      {/* Single-Row Top Bar (56px) hosting compact stats, timer, and razor-thin progress line */}
+      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/90 bg-[#FAF9F5]/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white dark:bg-teal-600">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <h1 className="truncate text-sm font-bold tracking-tight text-stone-900 sm:text-base dark:text-slate-50">
+              מימ״ד באנגלית
+            </h1>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <HeaderStatusStrip
+              stats={persisted.stats}
+              seenCount={seenInActivePool}
+              totalStoriesCount={activePoolStories.length}
+              timerSeconds={persisted.settings.timerSeconds}
+              remainingSeconds={remainingSeconds}
+              isReviewMode={isReviewMode}
+              onOpenTimerSettings={() => setSettingsOpen(true)}
+              onOpenStatsModal={() => setStatsOpen(true)}
+            />
+
+            <button
+              type="button"
+              onClick={() => setTutorialOpen(true)}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              aria-label="מדריך שימוש"
+              title="מדריך"
+            >
+              <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMistakesOpen(true)}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 hover:text-teal-800 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-teal-300"
+              title="שאלות לחזרה"
+            >
+              <BookmarkCheck className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+              <span className="hidden md:inline">חזרה</span>
+              {persisted.mistakes.length > 0 && (
+                <span className="font-num font-bold text-amber-700 dark:text-amber-400">
+                  ({persisted.mistakes.length})
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              aria-label="הגדרות"
+              title="הגדרות"
+            >
+              <SlidersHorizontal className="h-4 w-4 text-stone-600 dark:text-slate-300" />
+              <span className="hidden md:inline">הגדרות</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setResetConfirmOpen(true)}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:border-rose-300 hover:bg-rose-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
+              aria-label="איפוס"
+              title="איפוס"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <HeaderProgressLine
+          timerSeconds={persisted.settings.timerSeconds}
+          remainingSeconds={remainingSeconds}
+          isReviewMode={isReviewMode}
+        />
+      </header>
+
+      {/* Main Responsive Workspace — clean and spacious */}
+      <main
+        className={`mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6 ${
+          isAnswered ? 'pb-24 lg:pb-8' : 'pb-8'
+        }`}
+      >
+        {isRestingView ? (
+          <section className="mx-auto my-8 max-w-xl rounded-2xl border border-stone-200/90 bg-[#FAF9F5] p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
+              <Coffee className="h-7 w-7" />
+            </div>
+            <h2 className="mt-4 text-xl font-bold text-stone-900 dark:text-slate-50">
+              זמן רגוע להפסקה
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-slate-300">
+              הכול שמור ומחכה לך כאן. תוכל לקחת הפסקה קצרה, לשתות מים ולחזור
+              כשתרגיש רענן ובזמן המתאים לך ביותר.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRestingView(false);
+                  setConsecutiveErrors(0);
+                  loadNextRandomStory();
+                }}
+                className="min-h-[46px] rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+              >
+                מרגיש מוכן? התחל סיפור חדש
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRestingView(false);
+                  setConsecutiveErrors(0);
+                }}
+                className="min-h-[46px] rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                חזור לסיפור הקודם
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+            {/* Passage + Inline Speaker TTS + Word Bank + Distinct Story Switcher */}
+            <div className="lg:col-span-7">
+              <PassagePane
+                story={currentStory}
+                evidenceIndices={evidenceIndices}
+                outcome={outcome}
+                fontScale={persisted.settings.fontScale}
+                challengeMode={persisted.settings.challengeMode}
+                hideHebrewTitles={persisted.settings.hideHebrewTitles}
+                audioState={audioState}
+                storyChangedNotice={storyChangedNotice}
+                onTogglePlayPause={togglePlayPause}
+                onReplay={replay}
+                onPronounceWord={pronounceWord}
+                onDisableChallengeMode={() =>
+                  handleUpdateSettings({ challengeMode: false })
+                }
+                onSkipStory={() => loadNextRandomStory()}
+              />
+            </div>
+
+            {/* Question + Options + Feedback */}
+            <div className="lg:sticky lg:top-20 lg:col-span-5">
+              <QuestionPane
+                question={currentQuestion}
+                questionIndex={questionIndex}
+                totalQuestions={currentStory.questions.length}
+                outcome={outcome}
+                fontScale={persisted.settings.fontScale}
+                isLastQuestion={isLastQuestion}
+                isReviewMode={isReviewMode}
+                onSelectOption={handleSelectOption}
+                onNextStep={handleNextStep}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Thumb-friendly Mobile Sticky Action Bar — only for advancing questions once answered */}
+      {!isRestingView && isAnswered && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 py-2 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="mx-auto max-w-xl">
+            <button
+              type="button"
+              onClick={handleNextStep}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer dark:bg-teal-600"
+            >
+              <span>
+                {isReviewMode
+                  ? 'חזור לרשימת הטעויות'
+                  : isLastQuestion
+                  ? 'לסיכום הסיפור'
+                  : 'שאלה הבאה'}
+              </span>
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      <TutorialModal isOpen={tutorialOpen} onClose={handleCloseTutorial} />
+
+      <StatsOverviewModal
+        isOpen={statsOpen}
+        stats={persisted.stats}
+        seenCount={seenInActivePool}
+        totalStoriesCount={activePoolStories.length}
+        onClose={() => setStatsOpen(false)}
+      />
+
+      <StorySummaryModal
+        isOpen={summaryOpen}
+        storyTitleHe={currentStory.titleHe}
+        storyLevel={currentStory.level}
+        results={storyResults}
+        onStartNextStory={() => loadNextRandomStory()}
+      />
+
+      <StreakCelebrationModal
+        streakCount={celebratingStreak}
+        onContinue={() => setCelebratingStreak(null)}
+      />
+
+      <SupportiveBreakModal
+        isOpen={supportiveBreakOpen}
+        onTakeBreak={() => {
+          setSupportiveBreakOpen(false);
+          setConsecutiveErrors(0);
+          setIsRestingView(true);
+          stopAudio();
+        }}
+        onSwitchToVeryEasy={() => {
+          setSupportiveBreakOpen(false);
+          setConsecutiveErrors(0);
+          handleUpdateSettings({ selectedLevel: 'BASIC' });
+        }}
+        onKeepPlaying={() => {
+          setSupportiveBreakOpen(false);
+          setConsecutiveErrors(0);
+        }}
+      />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        settings={persisted.settings}
+        onClose={() => setSettingsOpen(false)}
+        onUpdateSettings={handleUpdateSettings}
+        onOpenTutorial={() => setTutorialOpen(true)}
+      />
+
+      <MistakesReviewModal
+        isOpen={mistakesOpen}
+        mistakes={persisted.mistakes}
+        onClose={() => setMistakesOpen(false)}
+        onPracticeMistake={handlePracticeMistake}
+      />
+
+      <ResetConfirmModal
+        isOpen={resetConfirmOpen}
+        onCancel={() => setResetConfirmOpen(false)}
+        onConfirmReset={handleConfirmReset}
+      />
+
+      <CycleCompletedModal
+        isOpen={cycleModalOpen}
+        totalStories={activePoolStories.length}
+        onStartFreshCycle={handleStartFreshCycle}
+        onAllowRepeats={handleAllowRepeats}
+      />
+    </div>
+  );
+}

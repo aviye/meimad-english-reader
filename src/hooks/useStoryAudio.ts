@@ -1,0 +1,313 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AudioState } from '../types/story';
+
+interface AudioChunk {
+  sentenceIndex: number;
+  text: string;
+}
+
+function splitIntoChunks(sentences: string[]): AudioChunk[] {
+  const chunks: AudioChunk[] = [];
+  sentences.forEach((raw, sentenceIndex) => {
+    const clean = raw.trim();
+    if (!clean) return;
+    if (clean.length <= 180) {
+      chunks.push({ sentenceIndex, text: clean });
+    } else {
+      let rest = clean;
+      while (rest.length > 180) {
+        const splitAt = rest.lastIndexOf(' ', 180);
+        const cut = splitAt > 40 ? splitAt : 180;
+        chunks.push({ sentenceIndex, text: rest.slice(0, cut).trim() });
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) chunks.push({ sentenceIndex, text: rest });
+    }
+  });
+  return chunks;
+}
+
+export function useStoryAudio(sentences: string[]) {
+  const [audioState, setAudioState] = useState<AudioState>({
+    status: 'idle',
+    activeSentenceIndex: null,
+    statusMessageHe: 'מוכן להקראה',
+  });
+
+  const chunksRef = useRef<AudioChunk[]>([]);
+  const blobCacheRef = useRef<Map<string, string>>(new Map());
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const currentChunkIdxRef = useRef(0);
+  const modeRef = useRef<'google' | 'device' | null>(null);
+  const isPausedRef = useRef(false);
+  const sessionTokenRef = useRef(0);
+
+  const stop = useCallback(() => {
+    sessionTokenRef.current += 1;
+    isPausedRef.current = false;
+    modeRef.current = null;
+    currentChunkIdxRef.current = 0;
+
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.onended = null;
+      audioElRef.current.onerror = null;
+      audioElRef.current = null;
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    setAudioState({
+      status: 'idle',
+      activeSentenceIndex: null,
+      statusMessageHe: 'מוכן להקראה',
+    });
+  }, []);
+
+  useEffect(() => {
+    chunksRef.current = splitIntoChunks(sentences);
+    stop();
+  }, [sentences, stop]);
+
+  useEffect(() => {
+    return () => {
+      stop();
+      blobCacheRef.current.forEach((url) => URL.revokeObjectURL(url));
+      blobCacheRef.current.clear();
+    };
+  }, [stop]);
+
+  const fetchAudioUrl = useCallback(async (text: string): Promise<string | null> => {
+    const cached = blobCacheRef.current.get(text);
+    if (cached) return cached;
+
+    try {
+      const res = await fetch(`/api/tts?q=${encodeURIComponent(text)}`);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (blob.size < 256) return null;
+      const objectUrl = URL.createObjectURL(blob);
+      blobCacheRef.current.set(text, objectUrl);
+      return objectUrl;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const playDeviceChunk = useCallback((idx: number, token: number) => {
+    if (token !== sessionTokenRef.current) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setAudioState({
+        status: 'error',
+        activeSentenceIndex: null,
+        statusMessageHe: 'הקראה אינה זמינה בדפדפן זה',
+      });
+      return;
+    }
+
+    const chunk = chunksRef.current[idx];
+    if (!chunk) {
+      setAudioState({
+        status: 'idle',
+        activeSentenceIndex: null,
+        statusMessageHe: 'ההקראה הסתיימה',
+      });
+      return;
+    }
+
+    modeRef.current = 'device';
+    currentChunkIdxRef.current = idx;
+    const utterance = new SpeechSynthesisUtterance(chunk.text);
+    utterance.lang = 'en-US';
+    utterance.rate = 0.95;
+
+    utterance.onstart = () => {
+      if (token !== sessionTokenRef.current) return;
+      setAudioState({
+        status: 'playing_device',
+        activeSentenceIndex: chunk.sentenceIndex,
+        statusMessageHe: 'מקריא (קול המכשיר - חלופי)',
+      });
+    };
+
+    utterance.onend = () => {
+      if (token !== sessionTokenRef.current || isPausedRef.current) return;
+      const next = idx + 1;
+      if (next < chunksRef.current.length) {
+        playDeviceChunk(next, token);
+      } else {
+        modeRef.current = null;
+        setAudioState({
+          status: 'idle',
+          activeSentenceIndex: null,
+          statusMessageHe: 'ההקראה הסתיימה',
+        });
+      }
+    };
+
+    utterance.onerror = () => {
+      if (token !== sessionTokenRef.current) return;
+      setAudioState({
+        status: 'error',
+        activeSentenceIndex: null,
+        statusMessageHe: 'לא ניתן להפעיל הקראה כרגע',
+      });
+    };
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  const playGoogleChunk = useCallback(
+    (idx: number, urls: string[], token: number) => {
+      if (token !== sessionTokenRef.current) return;
+      const chunk = chunksRef.current[idx];
+      const url = urls[idx];
+      if (!chunk || !url) {
+        modeRef.current = null;
+        setAudioState({
+          status: 'idle',
+          activeSentenceIndex: null,
+          statusMessageHe: 'ההקראה הסתיימה',
+        });
+        return;
+      }
+
+      modeRef.current = 'google';
+      currentChunkIdxRef.current = idx;
+
+      const audio = new Audio(url);
+      audioElRef.current = audio;
+
+      setAudioState({
+        status: 'playing_google',
+        activeSentenceIndex: chunk.sentenceIndex,
+        statusMessageHe: 'מקריא (Google TTS)',
+      });
+
+      audio.onended = () => {
+        if (token !== sessionTokenRef.current || isPausedRef.current) return;
+        const next = idx + 1;
+        if (next < chunksRef.current.length) {
+          playGoogleChunk(next, urls, token);
+        } else {
+          modeRef.current = null;
+          setAudioState({
+            status: 'idle',
+            activeSentenceIndex: null,
+            statusMessageHe: 'ההקראה הסתיימה',
+          });
+        }
+      };
+
+      audio.onerror = () => {
+        if (token !== sessionTokenRef.current) return;
+        playDeviceChunk(idx, token);
+      };
+
+      audio.play().catch(() => {
+        if (token !== sessionTokenRef.current) return;
+        playDeviceChunk(idx, token);
+      });
+    },
+    [playDeviceChunk]
+  );
+
+  const startFromBeginning = useCallback(async () => {
+    if (chunksRef.current.length === 0) return;
+    stop();
+    const token = sessionTokenRef.current;
+    isPausedRef.current = false;
+
+    setAudioState({
+      status: 'loading',
+      activeSentenceIndex: chunksRef.current[0]?.sentenceIndex ?? 0,
+      statusMessageHe: 'מכין הקראה...',
+    });
+
+    const urls = await Promise.all(chunksRef.current.map((c) => fetchAudioUrl(c.text)));
+    if (token !== sessionTokenRef.current) return;
+
+    if (urls.every((u): u is string => Boolean(u))) {
+      playGoogleChunk(0, urls, token);
+    } else {
+      playDeviceChunk(0, token);
+    }
+  }, [fetchAudioUrl, playDeviceChunk, playGoogleChunk, stop]);
+
+  const togglePlayPause = useCallback(() => {
+    const status = audioState.status;
+    if (status === 'loading') return;
+
+    if (status === 'playing_google') {
+      isPausedRef.current = true;
+      audioElRef.current?.pause();
+      setAudioState((prev) => ({ ...prev, status: 'paused', statusMessageHe: 'מושהה' }));
+      return;
+    }
+
+    if (status === 'playing_device') {
+      isPausedRef.current = true;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      setAudioState((prev) => ({ ...prev, status: 'paused', statusMessageHe: 'מושהה' }));
+      return;
+    }
+
+    if (status === 'paused') {
+      isPausedRef.current = false;
+      const token = sessionTokenRef.current;
+      if (modeRef.current === 'google' && audioElRef.current) {
+        audioElRef.current.play().catch(() => playDeviceChunk(currentChunkIdxRef.current, token));
+        setAudioState((prev) => ({
+          ...prev,
+          status: 'playing_google',
+          statusMessageHe: 'מקריא (Google TTS)',
+        }));
+      } else {
+        playDeviceChunk(currentChunkIdxRef.current, token);
+      }
+      return;
+    }
+
+    startFromBeginning();
+  }, [audioState.status, playDeviceChunk, startFromBeginning]);
+
+  const replay = useCallback(() => {
+    startFromBeginning();
+  }, [startFromBeginning]);
+
+  const pronounceWord = useCallback(
+    async (word: string) => {
+      const clean = word.trim();
+      if (!clean) return;
+      const url = await fetchAudioUrl(clean);
+      if (url) {
+        const audio = new Audio(url);
+        audio.play().catch(() => {
+          if ('speechSynthesis' in window) {
+            const u = new SpeechSynthesisUtterance(clean);
+            u.lang = 'en-US';
+            window.speechSynthesis.speak(u);
+          }
+        });
+      } else if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'en-US';
+        window.speechSynthesis.speak(u);
+      }
+    },
+    [fetchAudioUrl]
+  );
+
+  return {
+    audioState,
+    togglePlayPause,
+    replay,
+    pronounceWord,
+    stop,
+  };
+}
