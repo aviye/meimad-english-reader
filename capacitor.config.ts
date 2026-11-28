@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   plugins: {
+    StatusBar: {
+      overlaysWebView: false,
+      style: 'LIGHT',
+    },
     SplashScreen: {
       launchShowDuration: 1200,
       launchAutoHide: true,

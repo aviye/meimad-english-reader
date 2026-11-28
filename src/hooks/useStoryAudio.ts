@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { AudioState } from '../types/story';
 
 interface AudioChunk {
@@ -55,7 +57,7 @@ export function useStoryAudio(sentences: string[]) {
   const blobCacheRef = useRef<Map<string, string>>(new Map());
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const currentChunkIdxRef = useRef(0);
-  const modeRef = useRef<'google' | 'device' | null>(null);
+  const modeRef = useRef<'native' | 'google' | 'device' | null>(null);
   const isPausedRef = useRef(false);
   const sessionTokenRef = useRef(0);
   const deviceFallbackTimerRef = useRef<number | null>(null);
@@ -76,6 +78,10 @@ export function useStoryAudio(sentences: string[]) {
       audioElRef.current.onended = null;
       audioElRef.current.onerror = null;
       audioElRef.current = null;
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      TextToSpeech.stop().catch(() => {});
     }
 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -106,14 +112,7 @@ export function useStoryAudio(sentences: string[]) {
     const cached = blobCacheRef.current.get(text);
     if (cached) return cached;
 
-    // Inside Capacitor native WebView without an API backend, fail fast to speechSynthesis
-    if (
-      typeof window !== 'undefined' &&
-      (window.location.protocol === 'capacitor:' ||
-        window.location.protocol === 'file:' ||
-        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
-          .Capacitor?.isNativePlatform?.())
-    ) {
+    if (Capacitor.isNativePlatform()) {
       return null;
     }
 
@@ -136,6 +135,52 @@ export function useStoryAudio(sentences: string[]) {
     } catch {
       window.clearTimeout(timeoutId);
       return null;
+    }
+  }, []);
+
+  const playNativeChunk = useCallback(async (startIdx: number, token: number) => {
+    modeRef.current = 'native';
+
+    for (let idx = startIdx; idx < chunksRef.current.length; idx++) {
+      if (token !== sessionTokenRef.current || isPausedRef.current) return;
+
+      const chunk = chunksRef.current[idx];
+      currentChunkIdxRef.current = idx;
+
+      setAudioState({
+        status: 'playing_device',
+        activeSentenceIndex: chunk.sentenceIndex,
+        statusMessageHe: 'מקריא (קול המכשיר)',
+      });
+
+      try {
+        await TextToSpeech.speak({
+          text: chunk.text,
+          lang: 'en-US',
+          rate: 0.95,
+          pitch: 1.0,
+          volume: 1.0,
+        });
+      } catch {
+        if (token !== sessionTokenRef.current || isPausedRef.current) return;
+        setAudioState({
+          status: 'error',
+          activeSentenceIndex: null,
+          statusMessageHe: 'לא ניתן להפעיל הקראה במכשיר כרגע',
+        });
+        return;
+      }
+
+      if (token !== sessionTokenRef.current || isPausedRef.current) return;
+    }
+
+    if (token === sessionTokenRef.current && !isPausedRef.current) {
+      modeRef.current = null;
+      setAudioState({
+        status: 'idle',
+        activeSentenceIndex: null,
+        statusMessageHe: 'ההקראה הסתיימה',
+      });
     }
   }, []);
 
@@ -275,6 +320,11 @@ export function useStoryAudio(sentences: string[]) {
     const token = sessionTokenRef.current;
     isPausedRef.current = false;
 
+    if (Capacitor.isNativePlatform()) {
+      playNativeChunk(0, token);
+      return;
+    }
+
     setAudioState({
       status: 'loading',
       activeSentenceIndex: chunksRef.current[0]?.sentenceIndex ?? 0,
@@ -289,7 +339,7 @@ export function useStoryAudio(sentences: string[]) {
     } else {
       playDeviceChunk(0, token);
     }
-  }, [fetchAudioUrl, playDeviceChunk, playGoogleChunk, stop]);
+  }, [fetchAudioUrl, playDeviceChunk, playGoogleChunk, playNativeChunk, stop]);
 
   const togglePlayPause = useCallback(() => {
     const status = audioState.status;
@@ -304,7 +354,9 @@ export function useStoryAudio(sentences: string[]) {
 
     if (status === 'playing_device') {
       isPausedRef.current = true;
-      if ('speechSynthesis' in window) {
+      if (Capacitor.isNativePlatform()) {
+        TextToSpeech.stop().catch(() => {});
+      } else if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
       setAudioState((prev) => ({ ...prev, status: 'paused', statusMessageHe: 'מושהה' }));
@@ -314,7 +366,9 @@ export function useStoryAudio(sentences: string[]) {
     if (status === 'paused') {
       isPausedRef.current = false;
       const token = sessionTokenRef.current;
-      if (modeRef.current === 'google' && audioElRef.current) {
+      if (Capacitor.isNativePlatform() || modeRef.current === 'native') {
+        playNativeChunk(currentChunkIdxRef.current, token);
+      } else if (modeRef.current === 'google' && audioElRef.current) {
         audioElRef.current.play().catch(() => playDeviceChunk(currentChunkIdxRef.current, token));
         setAudioState((prev) => ({
           ...prev,
@@ -328,7 +382,7 @@ export function useStoryAudio(sentences: string[]) {
     }
 
     startFromBeginning();
-  }, [audioState.status, playDeviceChunk, startFromBeginning]);
+  }, [audioState.status, playDeviceChunk, playNativeChunk, startFromBeginning]);
 
   const replay = useCallback(() => {
     startFromBeginning();
@@ -338,6 +392,23 @@ export function useStoryAudio(sentences: string[]) {
     async (word: string) => {
       const clean = word.trim();
       if (!clean) return;
+
+      if (Capacitor.isNativePlatform()) {
+        try {
+          await TextToSpeech.stop().catch(() => {});
+          await TextToSpeech.speak({
+            text: clean,
+            lang: 'en-US',
+            rate: 0.95,
+            pitch: 1.0,
+            volume: 1.0,
+          });
+        } catch {
+          // Ignore native TTS failure on single word tap
+        }
+        return;
+      }
+
       const url = await fetchAudioUrl(clean);
       if (url) {
         const audio = new Audio(url);

@@ -35,6 +35,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+.safe-area-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+html.capacitor-native .safe-area-header {
+  padding-top: max(env(safe-area-inset-top), 24px);
+}
+
+.safe-area-main {
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+
+.safe-area-main-sticky {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
+.safe-area-bottom-bar {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

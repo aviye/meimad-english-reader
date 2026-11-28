@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   ArrowLeft,
   BookOpen,
@@ -132,9 +134,20 @@ export default function App() {
     savePersistedState(persisted);
   }, [persisted]);
 
-  // Sync Tailwind dark class on <html>
+  // Sync Tailwind dark class and native Capacitor StatusBar
   useEffect(() => {
     document.documentElement.classList.toggle('dark', persisted.settings.darkMode);
+
+    if (Capacitor.isNativePlatform()) {
+      document.documentElement.classList.add('capacitor-native');
+      StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+      StatusBar.setStyle({
+        style: persisted.settings.darkMode ? Style.Dark : Style.Light,
+      }).catch(() => {});
+      StatusBar.setBackgroundColor({
+        color: persisted.settings.darkMode ? '#0F172A' : '#FAF9F5',
+      }).catch(() => {});
+    }
   }, [persisted.settings.darkMode]);
 
   // Brief indicator when a new story is loaded
@@ -579,9 +592,9 @@ export default function App() {
     <div className="min-h-screen bg-[#F7F5F0] text-stone-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <ConfettiBurst active={confettiActive} />
 
-      {/* Single-Row Top Bar (56px) hosting compact stats, timer, and razor-thin progress line */}
-      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/90 bg-[#FAF9F5]/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+      {/* Single-Row Top Bar (min 56px + safe-area top) hosting compact stats, timer, and razor-thin progress line */}
+      <header className="safe-area-header sticky top-0 z-30 border-b border-stone-200/90 bg-[#FAF9F5]/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white dark:bg-teal-600">
               <BookOpen className="h-4 w-4" />
@@ -661,7 +674,7 @@ export default function App() {
       {/* Main Responsive Workspace — clean and spacious */}
       <main
         className={`mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6 ${
-          isAnswered ? 'pb-24 lg:pb-8' : 'pb-8'
+          isAnswered ? 'safe-area-main-sticky lg:pb-8' : 'safe-area-main lg:pb-8'
         }`}
       >
         {isRestingView ? (
@@ -743,7 +756,7 @@ export default function App() {
 
       {/* Thumb-friendly Mobile Sticky Action Bar — only for advancing questions once answered */}
       {!isRestingView && isAnswered && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 py-2 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/95">
           <div className="mx-auto max-w-xl">
             <button
               type="button"
