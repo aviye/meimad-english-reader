@@ -27,6 +27,23 @@ function splitIntoChunks(sentences: string[]): AudioChunk[] {
   return chunks;
 }
 
+function speakWithEnUsVoice(text: string): SpeechSynthesisUtterance {
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.95;
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    const voices = window.speechSynthesis.getVoices();
+    const enUsVoice =
+      voices.find((v) => v.lang.toLowerCase() === 'en-us') ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+    if (enUsVoice) {
+      utterance.voice = enUsVoice;
+    }
+  }
+  return utterance;
+}
+
 export function useStoryAudio(sentences: string[]) {
   const [audioState, setAudioState] = useState<AudioState>({
     status: 'idle',
@@ -41,12 +58,18 @@ export function useStoryAudio(sentences: string[]) {
   const modeRef = useRef<'google' | 'device' | null>(null);
   const isPausedRef = useRef(false);
   const sessionTokenRef = useRef(0);
+  const deviceFallbackTimerRef = useRef<number | null>(null);
 
   const stop = useCallback(() => {
     sessionTokenRef.current += 1;
     isPausedRef.current = false;
     modeRef.current = null;
     currentChunkIdxRef.current = 0;
+
+    if (deviceFallbackTimerRef.current !== null) {
+      window.clearTimeout(deviceFallbackTimerRef.current);
+      deviceFallbackTimerRef.current = null;
+    }
 
     if (audioElRef.current) {
       audioElRef.current.pause();
@@ -83,15 +106,35 @@ export function useStoryAudio(sentences: string[]) {
     const cached = blobCacheRef.current.get(text);
     if (cached) return cached;
 
+    // Inside Capacitor native WebView without an API backend, fail fast to speechSynthesis
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.protocol === 'capacitor:' ||
+        window.location.protocol === 'file:' ||
+        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+          .Capacitor?.isNativePlatform?.())
+    ) {
+      return null;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 3000);
+
     try {
-      const res = await fetch(`/api/tts?q=${encodeURIComponent(text)}`);
+      const res = await fetch(`/api/tts?q=${encodeURIComponent(text)}`, {
+        signal: controller.signal,
+      });
+      window.clearTimeout(timeoutId);
       if (!res.ok) return null;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('audio')) return null;
       const blob = await res.blob();
       if (blob.size < 256) return null;
       const objectUrl = URL.createObjectURL(blob);
       blobCacheRef.current.set(text, objectUrl);
       return objectUrl;
     } catch {
+      window.clearTimeout(timeoutId);
       return null;
     }
   }, []);
@@ -102,7 +145,7 @@ export function useStoryAudio(sentences: string[]) {
       setAudioState({
         status: 'error',
         activeSentenceIndex: null,
-        statusMessageHe: 'הקראה אינה זמינה בדפדפן זה',
+        statusMessageHe: 'הקראה אינה זמינה במכשיר זה',
       });
       return;
     }
@@ -119,16 +162,21 @@ export function useStoryAudio(sentences: string[]) {
 
     modeRef.current = 'device';
     currentChunkIdxRef.current = idx;
-    const utterance = new SpeechSynthesisUtterance(chunk.text);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.95;
+
+    setAudioState({
+      status: 'playing_device',
+      activeSentenceIndex: chunk.sentenceIndex,
+      statusMessageHe: 'מקריא (קול המכשיר)',
+    });
+
+    const utterance = speakWithEnUsVoice(chunk.text);
 
     utterance.onstart = () => {
       if (token !== sessionTokenRef.current) return;
       setAudioState({
         status: 'playing_device',
         activeSentenceIndex: chunk.sentenceIndex,
-        statusMessageHe: 'מקריא (קול המכשיר - חלופי)',
+        statusMessageHe: 'מקריא (קול המכשיר)',
       });
     };
 
@@ -157,7 +205,13 @@ export function useStoryAudio(sentences: string[]) {
     };
 
     window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    if (deviceFallbackTimerRef.current !== null) {
+      window.clearTimeout(deviceFallbackTimerRef.current);
+    }
+    deviceFallbackTimerRef.current = window.setTimeout(() => {
+      if (token !== sessionTokenRef.current || isPausedRef.current) return;
+      window.speechSynthesis.speak(utterance);
+    }, 30);
   }, []);
 
   const playGoogleChunk = useCallback(
@@ -289,15 +343,13 @@ export function useStoryAudio(sentences: string[]) {
         const audio = new Audio(url);
         audio.play().catch(() => {
           if ('speechSynthesis' in window) {
-            const u = new SpeechSynthesisUtterance(clean);
-            u.lang = 'en-US';
-            window.speechSynthesis.speak(u);
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(speakWithEnUsVoice(clean));
           }
         });
       } else if ('speechSynthesis' in window) {
-        const u = new SpeechSynthesisUtterance(clean);
-        u.lang = 'en-US';
-        window.speechSynthesis.speak(u);
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(speakWithEnUsVoice(clean));
       }
     },
     [fetchAudioUrl]
