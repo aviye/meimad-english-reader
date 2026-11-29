@@ -122,10 +122,14 @@ export function parsePayload(text: string): OtaPayload | null {
  * Check for a newer bundle and download it in the background. Never throws:
  * any failure returns a status and leaves the running app untouched.
  */
-export async function checkForUpdate(deps: OtaDeps, baseUrl: string = OTA_BASE_URL): Promise<OtaResult> {
+export async function checkForUpdate(
+  deps: OtaDeps,
+  baseUrl: string = OTA_BASE_URL,
+  feed: string = 'version.json',
+): Promise<OtaResult> {
   let raw: string;
   try {
-    raw = await deps.fetchText(baseUrl + 'version.json');
+    raw = await deps.fetchText(baseUrl + feed);
   } catch {
     return { status: 'offline' };
   }
@@ -168,4 +172,21 @@ export async function checkForUpdate(deps: OtaDeps, baseUrl: string = OTA_BASE_U
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message.slice(0, 80) : 'error' };
   }
+}
+
+/**
+ * Beta devices look at the beta feed first and then the stable feed, so they
+ * always end up on the newest of the two (and fall back in line once stable
+ * catches up). Stable devices never read the beta feed.
+ */
+export async function checkChannels(
+  deps: OtaDeps,
+  beta: boolean,
+  baseUrl: string = OTA_BASE_URL,
+): Promise<OtaResult> {
+  if (beta) {
+    const b = await checkForUpdate(deps, baseUrl, 'version-beta.json');
+    if (b.status === 'ready') return b;
+  }
+  return checkForUpdate(deps, baseUrl, 'version.json');
 }

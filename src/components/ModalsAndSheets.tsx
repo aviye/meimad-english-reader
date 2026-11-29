@@ -730,6 +730,9 @@ interface VersionModalProps {
   state: { kind: string; version?: string };
   onCheck: () => void;
   onApply: () => void;
+  betaOn: boolean;
+  onToggleBeta: (on: boolean) => void;
+  runningBeta: boolean;
 }
 
 export function VersionModal({
@@ -740,6 +743,9 @@ export function VersionModal({
   state,
   onCheck,
   onApply,
+  betaOn,
+  onToggleBeta,
+  runningBeta,
 }: VersionModalProps) {
   if (!isOpen) return null;
   const checking = state.kind === 'checking';
@@ -800,7 +806,7 @@ export function VersionModal({
           <div className={row}>
             <span className="text-stone-600 dark:text-slate-400">תוכן האפליקציה (עדכון חי)</span>
             <span className="font-bold text-stone-900 dark:text-slate-50" dir="ltr">
-              {info ? info.bundleVersion : '-'}
+              {info ? info.bundleVersion + (runningBeta ? ' (בטא)' : '') : '-'}
             </span>
           </div>
         </div>
@@ -810,9 +816,26 @@ export function VersionModal({
         </p>
 
         <p className="mt-3 text-xs leading-relaxed text-stone-500 dark:text-slate-400">
-          יש שני חלקים: האפליקציה עצמה (הקובץ שמותקן בטלפון) ותוכן האפליקציה, שמתעדכן לבד
+          {betaOn ? 'עדכוני בטא פעילים במכשיר הזה. ' : ''}יש שני חלקים: האפליקציה עצמה (הקובץ שמותקן בטלפון) ותוכן האפליקציה, שמתעדכן לבד
           ברקע. רוב העדכונים מגיעים כעדכון חי, בלי להתקין קובץ חדש.
         </p>
+
+        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-800">
+          <div>
+            <p className="text-sm font-bold text-stone-900 dark:text-slate-100">
+              עדכוני בטא
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              קבל גרסאות ניסיוניות לפני כולם. הן עלולות להיות לא יציבות. ההתקדמות נשמרת.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={betaOn}
+            onChange={(e) => onToggleBeta(e.target.checked)}
+            className="h-5 w-5 shrink-0 accent-teal-700 cursor-pointer"
+          />
+        </label>
 
         <div className="mt-5 flex items-center justify-end gap-2.5">
           {state.kind === 'ready' ? (

@@ -201,7 +201,7 @@ export default function App() {
   // Modals
   const [splashOpen, setSplashOpen] = useState(true);
   useNotifyAppReady();
-  const ota = useOtaUpdate(!splashOpen);
+  const ota = useOtaUpdate(!splashOpen, persisted.settings.betaChannel);
   const otaPreview = import.meta.env.VITE_OTA_PREVIEW === '1';
   const otaPreviewState = new URLSearchParams(window.location.search).get('ota') ?? 'up-to-date';
   const [tutorialOpen, setTutorialOpen] = useState(
@@ -1586,6 +1586,9 @@ export default function App() {
         state={otaPreview ? { kind: otaPreviewState, version: '1.0.18' } : ota.state}
         onCheck={() => void ota.checkNow()}
         onApply={() => void ota.applyNow()}
+        betaOn={persisted.settings.betaChannel}
+        onToggleBeta={(on) => handleUpdateSettings({ betaChannel: on })}
+        runningBeta={import.meta.env.VITE_OTA_CHANNEL === 'beta'}
       />
 
       <ResetConfirmModal
