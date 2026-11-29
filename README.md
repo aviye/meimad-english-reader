@@ -58,3 +58,7 @@ npm run build      # בניית production לתיקיית dist/
 `npm run validate` checks every story (unique ids, option/answer/evidence indices in range, non-empty Hebrew explanations, level names, STARTER stories shorter than BASIC). Run it after adding stories.
 
 Story levels: `STARTER` (very short and easy, 4 sentences), `BASIC`, `INTERMEDIATE`, `ADVANCED`. New stories go in a new `src/data/stories/partN.ts` file registered in `index.ts`.
+
+## Signing
+
+CI signs release APKs with the keystore stored in the repo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Keep that keystore safe: if it is lost, the app cannot be updated in place again.
