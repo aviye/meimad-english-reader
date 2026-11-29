@@ -160,7 +160,8 @@ export type PresentedCompletion = SentenceCompletion;
 export type CompletionOutcome =
   | { status: 'unanswered' }
   | { status: 'correct'; selectedIndex: number; pointsEarned: number }
-  | { status: 'incorrect'; selectedIndex: number };
+  | { status: 'incorrect'; selectedIndex: number }
+  | { status: 'timed_out' };
 
 export interface DailyProgress {
   /** Local date (YYYY-MM-DD) that `answered` refers to. */
@@ -188,6 +189,11 @@ export interface ExamResult {
   storiesCompleted: number;
   questionsAnswered: number;
   correctAnswers: number;
+  /** Split of the totals (missing on results saved before this split existed). */
+  storyQuestions?: number;
+  storyCorrect?: number;
+  completionsAnswered?: number;
+  completionsCorrect?: number;
 }
 
 export const DAILY_GOAL_OPTIONS = [0, 5, 10, 20, 30];

@@ -18,6 +18,20 @@ function accuracyOf(r: { questionsAnswered: number; correctAnswers: number }): n
     : 0;
 }
 
+function pct(correct: number, total: number): number {
+  return total > 0 ? Math.round((correct / total) * 100) : 0;
+}
+
+/** Totals split into story questions and completions (older results only have totals). */
+export function splitOf(r: ExamResult) {
+  const hasSplit = r.completionsAnswered !== undefined;
+  const completions = r.completionsAnswered ?? 0;
+  const completionsCorrect = r.completionsCorrect ?? 0;
+  const storyQ = r.storyQuestions ?? r.questionsAnswered - completions;
+  const storyCorrect = r.storyCorrect ?? r.correctAnswers - completionsCorrect;
+  return { hasSplit, completions, completionsCorrect, storyQ, storyCorrect };
+}
+
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}`;
@@ -83,19 +97,27 @@ export function DailyGoalBar({ goal, answeredToday, dayStreak, onStartExam }: Da
 interface ExamBannerProps {
   remainingSeconds: number;
   stories: number;
-  questions: number;
+  storyQuestions: number;
+  completions: number;
   onFinish: () => void;
 }
 
-export function ExamBanner({ remainingSeconds, stories, questions, onFinish }: ExamBannerProps) {
+export function ExamBanner({
+  remainingSeconds,
+  stories,
+  storyQuestions,
+  completions,
+  onFinish,
+}: ExamBannerProps) {
   return (
     <div className="mx-auto mb-3 flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-6">
-      <div className="flex flex-1 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+      <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
         <Timer className="h-4 w-4 shrink-0" />
         <span>מצב מבחן</span>
         <span className="font-num">{formatCountdown(remainingSeconds)}</span>
         <span className="font-num">סיפורים: {stories}</span>
-        <span className="font-num">שאלות: {questions}</span>
+        <span className="font-num">שאלות: {storyQuestions}</span>
+        <span className="font-num">השלמות: {completions}</span>
       </div>
       <button
         type="button"
@@ -224,8 +246,9 @@ interface ExamResultsModalProps {
 export function ExamResultsModal({ result, previous, onClose }: ExamResultsModalProps) {
   if (!result) return null;
   const acc = accuracyOf(result);
-  const delta = (cur: number, prev: number | undefined) =>
-    prev === undefined ? null : cur - prev;
+  const cur = splitOf(result);
+  const prev = previous ? splitOf(previous) : null;
+  const delta = (c: number, p: number | undefined) => (p === undefined ? null : c - p);
   const rows = [
     {
       label: 'סיפורים שהושלמו',
@@ -233,13 +256,21 @@ export function ExamResultsModal({ result, previous, onClose }: ExamResultsModal
       d: delta(result.storiesCompleted, previous?.storiesCompleted),
     },
     {
-      label: 'שאלות שנענו',
-      value: String(result.questionsAnswered),
-      d: delta(result.questionsAnswered, previous?.questionsAnswered),
+      label: 'שאלות על סיפורים',
+      value: `${cur.storyQ}`,
+      sub: `דיוק ${pct(cur.storyCorrect, cur.storyQ)}%`,
+      d: delta(cur.storyQ, prev?.storyQ),
     },
     {
-      label: 'אחוז דיוק',
+      label: 'השלמות משפט',
+      value: `${cur.completions}`,
+      sub: `דיוק ${pct(cur.completionsCorrect, cur.completions)}%`,
+      d: delta(cur.completions, prev?.hasSplit ? prev.completions : undefined),
+    },
+    {
+      label: 'אחוז דיוק כולל',
       value: `${acc}%`,
+      sub: `${result.correctAnswers} מתוך ${result.questionsAnswered}`,
       d: delta(acc, previous ? accuracyOf(previous) : undefined),
     },
   ];
@@ -270,6 +301,11 @@ export function ExamResultsModal({ result, previous, onClose }: ExamResultsModal
             >
               <span className="text-sm font-semibold text-stone-700 dark:text-slate-200">
                 {r.label}
+                {'sub' in r && r.sub && (
+                  <span className="block text-xs font-normal text-stone-500 dark:text-slate-400">
+                    {r.sub}
+                  </span>
+                )}
               </span>
               <span className="flex items-baseline gap-2">
                 {r.d !== null && r.d !== 0 && (
@@ -352,6 +388,7 @@ export function ProgressHistory({
                   <th className="pb-1 text-right font-semibold">תאריך</th>
                   <th className="pb-1 text-right font-semibold">סיפורים</th>
                   <th className="pb-1 text-right font-semibold">שאלות</th>
+                  <th className="pb-1 text-right font-semibold">השלמות</th>
                   <th className="pb-1 text-right font-semibold">דיוק</th>
                 </tr>
               </thead>
@@ -360,7 +397,8 @@ export function ProgressHistory({
                   <tr key={r.id}>
                     <td className="py-0.5">{formatDate(r.endedAt)}</td>
                     <td className="py-0.5">{r.storiesCompleted}</td>
-                    <td className="py-0.5">{r.questionsAnswered}</td>
+                    <td className="py-0.5">{splitOf(r).storyQ}</td>
+                    <td className="py-0.5">{splitOf(r).hasSplit ? splitOf(r).completions : '–'}</td>
                     <td className="py-0.5">{accuracyOf(r)}%</td>
                   </tr>
                 ))}
@@ -368,7 +406,7 @@ export function ProgressHistory({
             </table>
             {best && (
               <p className="mt-1.5 text-xs text-stone-500 dark:text-slate-400">
-                השיא שלך: {best.questionsAnswered} שאלות ב-{best.storiesCompleted} סיפורים
+                השיא שלך: {best.questionsAnswered} שאלות והשלמות ב-{best.storiesCompleted} סיפורים
               </p>
             )}
           </>
@@ -378,3 +416,86 @@ export function ProgressHistory({
   );
 }
 
+
+/* ---------- Finish exam confirmation ---------- */
+
+interface ExamFinishModalProps {
+  isOpen: boolean;
+  remainingSeconds: number;
+  stories: number;
+  storyQuestions: number;
+  storyCorrect: number;
+  completions: number;
+  completionsCorrect: number;
+  onFinish: () => void;
+  onContinue: () => void;
+}
+
+export function ExamFinishModal({
+  isOpen,
+  remainingSeconds,
+  stories,
+  storyQuestions,
+  storyCorrect,
+  completions,
+  completionsCorrect,
+  onFinish,
+  onContinue,
+}: ExamFinishModalProps) {
+  if (!isOpen) return null;
+  const total = storyQuestions + completions;
+  const correct = storyCorrect + completionsCorrect;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="לסיים את המבחן?"
+    >
+      <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-lg font-bold text-stone-900 dark:text-slate-50">לסיים את המבחן?</h2>
+        <p className="mt-1 text-xs text-stone-500 dark:text-slate-400">
+          הטיימר מושהה בזמן שהחלון פתוח. נשארו {formatCountdown(remainingSeconds)}.
+        </p>
+        <div className="mt-4 space-y-2 text-sm text-stone-800 dark:text-slate-200">
+          <div className="flex justify-between rounded-lg border border-stone-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+            <span>סיפורים שהושלמו</span>
+            <span className="font-num font-bold">{stories}</span>
+          </div>
+          <div className="flex justify-between rounded-lg border border-stone-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+            <span>שאלות על סיפורים</span>
+            <span className="font-num font-bold">
+              {storyQuestions} ({pct(storyCorrect, storyQuestions)}%)
+            </span>
+          </div>
+          <div className="flex justify-between rounded-lg border border-stone-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+            <span>השלמות משפט</span>
+            <span className="font-num font-bold">
+              {completions} ({pct(completionsCorrect, completions)}%)
+            </span>
+          </div>
+          <div className="flex justify-between rounded-lg border border-stone-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+            <span>דיוק כולל</span>
+            <span className="font-num font-bold">{pct(correct, total)}%</span>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={onContinue}
+            className="min-h-[46px] rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            המשך במבחן
+          </button>
+          <button
+            type="button"
+            onClick={onFinish}
+            className="min-h-[44px] rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer dark:border-rose-800 dark:bg-slate-800 dark:text-rose-300"
+          >
+            סיים את המבחן
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

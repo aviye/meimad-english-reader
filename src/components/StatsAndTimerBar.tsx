@@ -8,6 +8,7 @@ import {
   Loader2,
   Pause,
   Share2,
+  PenLine,
   Target,
   Trophy,
   X,
@@ -17,6 +18,12 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { ExamResult, UserStats } from '../types/story';
+
+/** The timer is "low" in the last quarter, but never more than 60 seconds and at least 15. */
+export function isTimerLow(remaining: number, total: number): boolean {
+  const threshold = Math.min(60, Math.max(15, total * 0.25));
+  return remaining <= threshold;
+}
 
 export function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -54,7 +61,7 @@ export function HeaderStatusStrip({
       : 0;
 
   const isUnlimited = timerSeconds === 0;
-  const isUrgent = !isUnlimited && remainingSeconds > 0 && remainingSeconds <= 15;
+  const isUrgent = !isUnlimited && remainingSeconds > 0 && isTimerLow(remainingSeconds, timerSeconds);
   const isExpired = !isUnlimited && remainingSeconds === 0;
 
   return (
@@ -100,7 +107,7 @@ export function HeaderStatusStrip({
               : isExpired
               ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
               : isUrgent
-              ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+              ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
               : 'border-stone-200 bg-white text-stone-800 hover:border-teal-500/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
           }`}
           title={isPaused ? 'המשך טיימר' : 'השהה טיימר'}
@@ -131,7 +138,7 @@ export function HeaderProgressLine({
 }: HeaderProgressLineProps) {
   if (isReviewMode || timerSeconds === 0) return null;
 
-  const isUrgent = remainingSeconds > 0 && remainingSeconds <= 15;
+  const isUrgent = remainingSeconds > 0 && isTimerLow(remainingSeconds, timerSeconds);
   const isExpired = remainingSeconds === 0;
   const progressPct = Math.max(
     0,
@@ -139,13 +146,11 @@ export function HeaderProgressLine({
   );
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-stone-200/70 dark:bg-slate-800">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[7px] bg-stone-200/70 dark:bg-slate-800">
       <div
         className={`h-full transition-all duration-500 ease-out ${
-          isExpired
+          isExpired || isUrgent
             ? 'bg-rose-600 dark:bg-rose-500'
-            : isUrgent
-            ? 'bg-amber-500 dark:bg-amber-400'
             : 'bg-teal-700 dark:bg-teal-500'
         }`}
         style={{ width: `${progressPct}%` }}
@@ -159,6 +164,8 @@ interface StatsOverviewModalProps {
   stats: UserStats;
   seenCount: number;
   totalStoriesCount: number;
+  completionsSeen: number;
+  completionsTotal: number;
   progress: {
     dayStreak: number;
     bestDayStreak: number;
@@ -174,6 +181,8 @@ export function StatsOverviewModal({
   stats,
   seenCount,
   totalStoriesCount,
+  completionsSeen,
+  completionsTotal,
   progress,
   onClose,
 }: StatsOverviewModalProps) {
@@ -349,6 +358,16 @@ export function StatsOverviewModal({
               </span>
               <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
                 {seenCount}/{totalStoriesCount}
+              </p>
+            </div>
+
+            <div className="col-span-2 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                <PenLine className="h-4 w-4 text-[#0F766E] dark:text-[#2DD4BF]" />
+                השלמות משפט שהושלמו
+              </span>
+              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                {completionsSeen}/{completionsTotal}
               </p>
             </div>
           </div>

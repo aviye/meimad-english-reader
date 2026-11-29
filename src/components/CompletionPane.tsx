@@ -64,7 +64,8 @@ export function CompletionPane({
         {exercise.options.map((text, idx) => {
           const isCorrect = idx === exercise.correctIndex;
           const chosen =
-            outcome.status !== 'unanswered' && outcome.selectedIndex === idx;
+            (outcome.status === 'correct' || outcome.status === 'incorrect') &&
+            outcome.selectedIndex === idx;
           let cls =
             'border-stone-300 bg-white text-stone-900 hover:border-teal-600 hover:bg-teal-50/50 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100';
           if (answered && isCorrect) {
@@ -113,6 +114,8 @@ export function CompletionPane({
               <p className="font-bold">
                 {outcome.status === 'correct'
                   ? `כל הכבוד! תשובה נכונה (+${outcome.pointsEarned} נקודות)`
+                  : outcome.status === 'timed_out'
+                  ? 'נגמר הזמן. התשובה הנכונה מסומנת בירוק.'
                   : 'לא מדויק הפעם. התשובה הנכונה מסומנת בירוק.'}
               </p>
               <p className="opacity-90">תרגום: {exercise.sentenceHe}</p>
