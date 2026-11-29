@@ -3,6 +3,8 @@ import {
   ExamResult,
   LevelProgress,
   MistakeRecord,
+  ModeProgress,
+  PracticeMode,
   UserSettings,
   UserStats,
 } from '../types/story';
@@ -17,6 +19,8 @@ export interface PersistedState {
   mistakes: MistakeRecord[];
   daily: DailyProgress;
   levelProgress: LevelProgress;
+  /** Last 20 answers per practice mode (words / sentences / stories). */
+  modeProgress: Record<PracticeMode, ModeProgress>;
   examResults: ExamResult[];
   hasCompletedTutorial: boolean;
 }
@@ -36,6 +40,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   hideHebrewTitles: false,
   darkMode: false,
   betaChannel: false,
+  mode: 'STORIES',
+  ttsRate: 0.95,
   soundAndHapticsEnabled: true,
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',
@@ -53,6 +59,29 @@ export const DEFAULT_DAILY: DailyProgress = {
   lastGoalDate: null,
 };
 
+const EMPTY_MODE: ModeProgress = { results: [], total: 0, dismissedAtTotal: null };
+export const DEFAULT_MODE_PROGRESS: Record<PracticeMode, ModeProgress> = {
+  WORDS: EMPTY_MODE,
+  SENTENCES: EMPTY_MODE,
+  STORIES: EMPTY_MODE,
+};
+
+function loadModeProgress(raw: unknown): Record<PracticeMode, ModeProgress> {
+  const out = { ...DEFAULT_MODE_PROGRESS };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const m of ['WORDS', 'SENTENCES', 'STORIES'] as const) {
+    const v = (raw as Record<string, Partial<ModeProgress>>)[m];
+    if (v && Array.isArray(v.results)) {
+      out[m] = {
+        results: v.results.filter((x) => typeof x === 'boolean').slice(-20),
+        total: typeof v.total === 'number' ? v.total : v.results.length,
+        dismissedAtTotal: typeof v.dismissedAtTotal === 'number' ? v.dismissedAtTotal : null,
+      };
+    }
+  }
+  return out;
+}
+
 export const DEFAULT_PERSISTED_STATE: PersistedState = {
   stats: DEFAULT_STATS,
   settings: DEFAULT_SETTINGS,
@@ -61,6 +90,7 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
   mistakes: [],
   daily: DEFAULT_DAILY,
   levelProgress: { level: 'ALL', results: [] },
+  modeProgress: DEFAULT_MODE_PROGRESS,
   examResults: [],
   hasCompletedTutorial: false,
 };
@@ -82,6 +112,7 @@ export function loadPersistedState(): PersistedState {
         parsed.levelProgress && Array.isArray(parsed.levelProgress.results)
           ? parsed.levelProgress
           : { level: 'ALL', results: [] },
+      modeProgress: loadModeProgress((parsed as { modeProgress?: unknown }).modeProgress),
       examResults: Array.isArray(parsed.examResults) ? parsed.examResults : [],
       hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
     };

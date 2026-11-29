@@ -20,7 +20,10 @@ import { SENTENCE_COMPLETIONS } from './data/completions';
 function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
-import { useStoryAudio } from './hooks/useStoryAudio';
+import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
+import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolSize } from './data/beginner';
+import { BeginnerPane } from './components/BeginnerPane';
+import { ModeTabs } from './components/ModeTabs';
 import {
   AnswerOutcome,
   CompletionOutcome,
@@ -28,6 +31,7 @@ import {
   EXAM_DURATION_SECONDS,
   ExamResult,
   PresentedCompletion,
+  PracticeMode,
   LevelFilter,
   MistakeRecord,
   PresentedStory,
@@ -109,6 +113,11 @@ interface ExamState {
   completionsCorrect: number;
   /** Total milliseconds the clock was stopped because a popup was open. */
   pausedMs: number;
+}
+
+/** Which practice mode an exercise belongs to (beginner items carry a kind). */
+function modeOfExercise(e: PresentedCompletion | null): PracticeMode {
+  return e?.kind === 'word' ? 'WORDS' : e?.kind === 'sentence' ? 'SENTENCES' : 'STORIES';
 }
 
 function pickRandomCompletion(
@@ -275,13 +284,15 @@ export default function App() {
     pronounceWord,
     stop: stopAudio,
   } = useStoryAudio(currentStory.sentences);
+  ttsRate.value = persisted.settings.ttsRate;
+
 
   const currentQuestion =
     currentStory.questions[questionIndex] ?? currentStory.questions[0];
   const isLastQuestion = questionIndex >= currentStory.questions.length - 1;
 
   const levelUpTarget =
-    exam || persisted.settings.contentType === 'COMPLETIONS'
+    exam || persisted.settings.mode !== 'STORIES' || persisted.settings.contentType === 'COMPLETIONS'
       ? null
       : shouldSuggestLevelUp(persisted);
 
@@ -496,8 +507,32 @@ export default function App() {
 
   // After a finished story (or exercise): sometimes serve a sentence-completion
   // exercise instead of the next story.
-  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType }) => {
+  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType; mode?: PracticeMode }) => {
     const level = opts?.level ?? persisted.settings.selectedLevel;
+    // Beginner modes (words / sentences) serve their own items. Exams always use stories.
+    const mode: PracticeMode = examRef.current ? 'STORIES' : (opts?.mode ?? persisted.settings.mode);
+    if (mode !== 'STORIES') {
+      const pick = pickBeginnerExercise(mode, persisted.seenCompletionIds);
+      if (pick) {
+        stopAudio();
+        if (pick.resetSeen) {
+          const prefix = beginnerIdPrefix(mode);
+          setPersisted((prev) => ({
+            ...prev,
+            seenCompletionIds: prev.seenCompletionIds.filter((id) => !prefix || !id.startsWith(prefix)),
+          }));
+        }
+        setIsReviewMode(false);
+        setIsRestingView(false);
+        setIsTimerPaused(false);
+        setSummaryOpen(false);
+        setCurrentExercise(prepareCompletion(pick.exercise));
+        setExerciseOutcome({ status: 'unanswered' });
+        setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
+        setStoryChangedNotice(true);
+        return;
+      }
+    }
     // Exam mode always mixes stories and exercises.
     const contentType = examRef.current
       ? 'MIXED'
@@ -534,6 +569,7 @@ export default function App() {
   }, [
     persisted.seenCompletionIds,
     persisted.settings.contentType,
+    persisted.settings.mode,
     persisted.settings.selectedLevel,
     persisted.settings.timerSeconds,
     currentExercise,
@@ -544,7 +580,7 @@ export default function App() {
 
   // Completions-only mode: start on an exercise instead of the initial story.
   useEffect(() => {
-    if (persisted.settings.contentType === 'COMPLETIONS' && !tutorialOpen) {
+    if ((persisted.settings.contentType === 'COMPLETIONS' || persisted.settings.mode !== 'STORIES') && !tutorialOpen) {
       advanceToNext();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -584,7 +620,7 @@ export default function App() {
           seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
             ? prev.seenCompletionIds
             : [...prev.seenCompletionIds, exerciseId],
-        }, true));
+        }, true, undefined, modeOfExercise(currentExercise)));
         if (nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
           setConfettiActive(true);
           setCelebratingStreak(nextStreak);
@@ -601,7 +637,7 @@ export default function App() {
           seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
             ? prev.seenCompletionIds
             : [...prev.seenCompletionIds, exerciseId],
-        }, false));
+        }, false, undefined, modeOfExercise(currentExercise)));
         const nextErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(nextErrCount);
         if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
@@ -648,7 +684,9 @@ export default function App() {
               ? prev.seenCompletionIds
               : [...prev.seenCompletionIds, exerciseId],
           },
-          false
+          false,
+          undefined,
+          modeOfExercise(currentExercise)
         )
       );
       setConsecutiveErrors((prev) => {
@@ -1112,6 +1150,22 @@ export default function App() {
     [stopAudio]
   );
 
+  const isBeginner = persisted.settings.mode !== 'STORIES';
+  const beginnerPrefix = beginnerIdPrefix(persisted.settings.mode);
+  const beginnerSeen = beginnerPrefix
+    ? persisted.seenCompletionIds.filter((id) => id.startsWith(beginnerPrefix)).length
+    : 0;
+
+  const handleSelectMode = useCallback(
+    (m: PracticeMode) => {
+      if (m === persisted.settings.mode) return;
+      stopAudio();
+      setPersisted((prev) => ({ ...prev, settings: { ...prev.settings, mode: m } }));
+      advanceToNext({ mode: m });
+    },
+    [persisted.settings.mode, stopAudio, advanceToNext]
+  );
+
   const handleConfirmReset = useCallback(() => {
     stopAudio();
     const freshState: PersistedState = {
@@ -1143,6 +1197,14 @@ export default function App() {
     setOutcome({ status: 'unanswered' });
     setRemainingSeconds(persisted.settings.timerSeconds);
     setStoryChangedNotice(true);
+    if (persisted.settings.mode !== 'STORIES') {
+      const pick = pickBeginnerExercise(persisted.settings.mode, []);
+      if (pick) {
+        setCurrentExercise(prepareCompletion(pick.exercise));
+        setExerciseOutcome({ status: 'unanswered' });
+        setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
+      }
+    }
   }, [stopAudio, persisted.settings]);
 
   const handleStartFreshCycle = useCallback(() => {
@@ -1269,6 +1331,7 @@ export default function App() {
               stats={persisted.stats}
               seenCount={seenInActivePool}
               totalStoriesCount={activePoolStories.length}
+              hideStoryCount={isBeginner}
               timerSeconds={activeTimerSeconds}
               remainingSeconds={exam ? examRemaining : remainingSeconds}
               isReviewMode={isReviewMode}
@@ -1294,7 +1357,7 @@ export default function App() {
               <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
             </button>
 
-            {!exam && (
+            {!exam && !isBeginner && (
 <button
               type="button"
               data-tour="mistakes"
@@ -1341,7 +1404,7 @@ export default function App() {
           completions={exam.completions}
           onFinish={() => setExamFinishOpen(true)}
         />
-      ) : (
+      ) : isBeginner ? null : (
         <DailyGoalBar
           goal={persisted.settings.dailyGoal}
           answeredToday={
@@ -1350,6 +1413,16 @@ export default function App() {
           dayStreak={activeDayStreak(persisted.daily, Date.now())}
           onStartExam={openExamIntro}
         />
+      )}
+
+      {!exam && !splashOpen && (
+        <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-6">
+          <ModeTabs
+            mode={persisted.settings.mode}
+            progress={persisted.modeProgress}
+            onSelect={handleSelectMode}
+          />
+        </div>
       )}
 
       {/* Main Responsive Workspace — clean and spacious */}
@@ -1395,6 +1468,16 @@ export default function App() {
             </div>
           </section>
         ) : currentExercise ? (
+          currentExercise.kind ? (
+          <BeginnerPane
+            exercise={currentExercise}
+            outcome={exerciseOutcome}
+            fontScale={persisted.settings.fontScale}
+            onSelectOption={handleSelectCompletion}
+            onContinue={() => advanceToNext()}
+            onSpeak={(t) => void pronounceWord(t)}
+          />
+          ) : (
           <CompletionPane
             exercise={currentExercise}
             outcome={exerciseOutcome}
@@ -1402,6 +1485,7 @@ export default function App() {
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
           />
+          )
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
             {/* Passage + Inline Speaker TTS + Word Bank + Distinct Story Switcher */}
@@ -1481,6 +1565,15 @@ export default function App() {
         totalStoriesCount={activePoolStories.length}
         completionsSeen={completionsSeen}
         completionsTotal={completionsPool.length}
+        beginner={
+          isBeginner
+            ? {
+                labelHe: persisted.settings.mode === 'WORDS' ? 'מילים שתרגלת' : 'משפטים שתרגלת',
+                seen: beginnerSeen,
+                total: beginnerPoolSize(persisted.settings.mode),
+              }
+            : undefined
+        }
         progress={{
           dayStreak: activeDayStreak(persisted.daily, Date.now()),
           bestDayStreak: persisted.daily.bestDayStreak,
@@ -1501,11 +1594,13 @@ export default function App() {
       />
 
       <StreakCelebrationModal
+        beginner={isBeginner}
         streakCount={celebratingStreak}
         onContinue={() => setCelebratingStreak(null)}
       />
 
       <SupportiveBreakModal
+        hideEasier={isBeginner}
         isOpen={supportiveBreakOpen}
         onTakeBreak={() => {
           setSupportiveBreakOpen(false);
@@ -1531,6 +1626,11 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         onOpenTutorial={() => setTutorialOpen(true)}
         onStartExam={openExamIntro}
+        mode={persisted.settings.mode}
+        onOpenVersion={() => {
+          setSettingsOpen(false);
+          setVersionOpen(true);
+        }}
         onRequestReset={() => setResetConfirmOpen(true)}
       />
 

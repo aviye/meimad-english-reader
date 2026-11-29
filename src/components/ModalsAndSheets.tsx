@@ -5,6 +5,7 @@ import {
   DAILY_GOAL_OPTIONS,
   LEVEL_FILTER_OPTIONS,
   MistakeRecord,
+  PracticeMode,
   TIMER_PRESETS,
   UserSettings,
 } from '../types/story';
@@ -30,6 +31,8 @@ interface SettingsModalProps {
   onOpenTutorial: () => void;
   onStartExam: () => void;
   onRequestReset: () => void;
+  onOpenVersion: () => void;
+  mode: PracticeMode;
 }
 
 export function SettingsModal({
@@ -40,6 +43,8 @@ export function SettingsModal({
   onOpenTutorial,
   onStartExam,
   onRequestReset,
+  onOpenVersion,
+  mode,
 }: SettingsModalProps) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -73,6 +78,281 @@ export function SettingsModal({
         </div>
 
         <div className="mt-5 space-y-6">
+          <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">תרגול</h3>
+
+          {mode === 'STORIES' && (
+          <>
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              רמת קושי של הסיפורים
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              בחר קטגוריית אוצר מילים מועדפת לתרגול
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {LEVEL_FILTER_OPTIONS.map((opt) => {
+                const active = settings.selectedLevel === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onUpdateSettings({ selectedLevel: opt.value })}
+                    className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {opt.labelHe}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Content type */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              סוג התרגול
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              מה יוצג בתרגול הרגיל (סימולציית מבחן תמיד משלבת את שניהם)
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {CONTENT_TYPE_OPTIONS.map((opt) => {
+                const active = settings.contentType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ contentType: opt.value })}
+                    className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {opt.labelHe}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          </>
+          )}
+
+          {/* Timer presets */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              {mode === 'STORIES' ? 'טיימר לסיפור' : 'טיימר לתרגיל'}
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              {mode === 'STORIES' ? 'בחר משך זמן לכל סיפור או תרגל ללא הגבלה' : 'בחר כמה זמן יש לכל תרגיל, או תרגל ללא הגבלה'}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {TIMER_PRESETS.map((preset) => {
+                const active = settings.timerSeconds === preset.seconds;
+                return (
+                  <button
+                    key={preset.seconds}
+                    type="button"
+                    onClick={() => onUpdateSettings({ timerSeconds: preset.seconds })}
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {preset.labelHe}
+                    {preset.seconds > 0 && settings.contentType !== 'STORIES' && (
+                      <span className="mt-0.5 block text-[10px] font-normal opacity-80">
+                        השלמה: {fmtTime(completionSeconds(preset.seconds))}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {settings.timerSeconds > 0 && (
+              <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
+                {mode !== 'STORIES' ? (
+                  <p>הזמן לכל תרגיל: {fmtTime(completionSeconds(settings.timerSeconds))}</p>
+                ) : (
+                <>
+                <p>הזמן בפועל לכל שאלה:</p>
+                {settings.contentType !== 'COMPLETIONS' && (
+                  <p>סיפור: {fmtTime(settings.timerSeconds)}</p>
+                )}
+                {settings.contentType !== 'STORIES' && (
+                  <p>
+                    שאלת השלמה: {fmtTime(completionSeconds(settings.timerSeconds))} (שליש מזמן הסיפור)
+                  </p>
+                )}
+                </>
+                )}
+              </div>
+            )}
+
+            <div className="mt-4 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-slate-300">
+                <span>זמן מותאם אישית</span>
+                <span className="font-num text-teal-700 dark:text-teal-400">
+                  {settings.timerSeconds === 0
+                    ? 'ללא הגבלה'
+                    : `${Math.floor(settings.timerSeconds / 60)}:${String(
+                        settings.timerSeconds % 60
+                      ).padStart(2, '0')} דקות`}
+                  {isCustomTimer ? ' (מותאם)' : ''}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={30}
+                max={600}
+                step={30}
+                value={settings.timerSeconds === 0 ? 180 : settings.timerSeconds}
+                onChange={(e) =>
+                  onUpdateSettings({ timerSeconds: Number(e.target.value) })
+                }
+                className="mt-2.5 w-full accent-teal-700 cursor-pointer"
+                aria-label="זמן מותאם אישית בשניות"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+
+            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                {mode === 'STORIES' ? 'כשנגמר הזמן לשאלה' : 'כשנגמר הזמן לתרגיל'}
+              </p>
+              <p className="text-xs text-stone-500 dark:text-slate-400">
+                {mode === 'STORIES' ? 'מה לעשות עם שאלה שלא נענתה בזמן' : 'מה לעשות עם תרגיל שלא נענה בזמן'}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([
+                  { value: 'mistake', labelHe: 'ייספר כטעות' },
+                  { value: 'ignore', labelHe: 'ייתעלם (לא נספר)' },
+                ] as const).map((opt) => {
+                  const active = settings.timeoutBehavior === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({ timeoutBehavior: opt.value })}
+                      className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                        active
+                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                          : 'border-stone-300 bg-white text-stone-700 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {opt.labelHe}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {mode === 'STORIES' && (
+            <>
+            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                יעד יומי
+              </p>
+              <p className="text-xs text-stone-500 dark:text-slate-400">
+                כמה שאלות לענות בכל יום כדי לשמור על רצף ימים
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {DAILY_GOAL_OPTIONS.map((g) => {
+                  const active = settings.dailyGoal === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({ dailyGoal: g })}
+                      className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                        active
+                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                          : 'border-stone-300 bg-white text-stone-700 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {g === 0 ? 'ללא יעד' : g}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onStartExam}
+              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-right cursor-pointer hover:border-teal-500/60 dark:border-slate-800 dark:bg-slate-950/60"
+            >
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  סימולציית מבחן
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  25 דקות רצופות של סיפורים והשלמות משפט, עם סיכום בסוף
+                </p>
+              </div>
+              <span className="shrink-0 text-xs font-bold text-teal-700 dark:text-teal-400">התחל</span>
+            </button>
+            </>
+            )}
+
+          </div>
+
+          {mode === 'STORIES' && (
+          <>
+          <div className="space-y-2.5">
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  מצב ללא מחסן מילים (אתגר)
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  הסתר את רשימת הפירושים בעברית בזמן הקריאה
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.challengeMode}
+                onChange={(e) =>
+                  onUpdateSettings({ challengeMode: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  הסתר כותרות והנחיה בעברית (אתגר נוסף)
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  קרא את הטקסט באנגלית בלי לדעת מראש על מה הסיפור
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.hideHebrewTitles}
+                onChange={(e) =>
+                  onUpdateSettings({ hideHebrewTitles: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+          </div>
+          </>
+          )}
+
+          <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">תצוגה ושמע</h3>
+
           {/* Difficulty level filter */}
           <div>
             <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
@@ -133,138 +413,6 @@ export function SettingsModal({
             )}
           </div>
 
-          <div>
-            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
-              רמת קושי של הסיפורים
-            </p>
-            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
-              בחר קטגוריית אוצר מילים מועדפת לתרגול
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {LEVEL_FILTER_OPTIONS.map((opt) => {
-                const active = settings.selectedLevel === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onUpdateSettings({ selectedLevel: opt.value })}
-                    className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
-                  >
-                    {opt.labelHe}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Content type */}
-          <div>
-            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
-              סוג התרגול
-            </p>
-            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
-              מה יוצג בתרגול הרגיל (סימולציית מבחן תמיד משלבת את שניהם)
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {CONTENT_TYPE_OPTIONS.map((opt) => {
-                const active = settings.contentType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onUpdateSettings({ contentType: opt.value })}
-                    className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
-                  >
-                    {opt.labelHe}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Timer presets */}
-          <div>
-            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
-              טיימר לסיפור
-            </p>
-            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
-              בחר משך זמן לכל סיפור או תרגל ללא הגבלה
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {TIMER_PRESETS.map((preset) => {
-                const active = settings.timerSeconds === preset.seconds;
-                return (
-                  <button
-                    key={preset.seconds}
-                    type="button"
-                    onClick={() => onUpdateSettings({ timerSeconds: preset.seconds })}
-                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
-                  >
-                    {preset.labelHe}
-                    {preset.seconds > 0 && settings.contentType !== 'STORIES' && (
-                      <span className="mt-0.5 block text-[10px] font-normal opacity-80">
-                        השלמה: {fmtTime(completionSeconds(preset.seconds))}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {settings.timerSeconds > 0 && (
-              <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
-                <p>הזמן בפועל לכל שאלה:</p>
-                {settings.contentType !== 'COMPLETIONS' && (
-                  <p>סיפור: {fmtTime(settings.timerSeconds)}</p>
-                )}
-                {settings.contentType !== 'STORIES' && (
-                  <p>
-                    שאלת השלמה: {fmtTime(completionSeconds(settings.timerSeconds))} (שליש מזמן הסיפור)
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="mt-4 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <div className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-slate-300">
-                <span>זמן מותאם אישית</span>
-                <span className="font-num text-teal-700 dark:text-teal-400">
-                  {settings.timerSeconds === 0
-                    ? 'ללא הגבלה'
-                    : `${Math.floor(settings.timerSeconds / 60)}:${String(
-                        settings.timerSeconds % 60
-                      ).padStart(2, '0')} דקות`}
-                  {isCustomTimer ? ' (מותאם)' : ''}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={30}
-                max={600}
-                step={30}
-                value={settings.timerSeconds === 0 ? 180 : settings.timerSeconds}
-                onChange={(e) =>
-                  onUpdateSettings({ timerSeconds: Number(e.target.value) })
-                }
-                className="mt-2.5 w-full accent-teal-700 cursor-pointer"
-                aria-label="זמן מותאם אישית בשניות"
-              />
-            </div>
-          </div>
-
           {/* Font scale */}
           <div>
             <div className="flex items-center justify-between">
@@ -289,123 +437,32 @@ export function SettingsModal({
             />
           </div>
 
-          {/* Toggles */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">מהירות הקראה</p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">באיזו מהירות להקריא באנגלית</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {[
+                { v: 0.7, t: 'איטי' },
+                { v: 0.95, t: 'רגיל' },
+                { v: 1.15, t: 'מהיר' },
+              ].map((o) => (
+                <button
+                  key={o.v}
+                  type="button"
+                  onClick={() => onUpdateSettings({ ttsRate: o.v })}
+                  className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm font-semibold cursor-pointer ${
+                    settings.ttsRate === o.v
+                      ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                      : 'border-stone-300 bg-white text-stone-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {o.t}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2.5">
-            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
-              <div>
-                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                  מצב ללא מחסן מילים (אתגר)
-                </p>
-                <p className="text-xs text-stone-500 dark:text-slate-400">
-                  הסתר את רשימת הפירושים בעברית בזמן הקריאה
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.challengeMode}
-                onChange={(e) =>
-                  onUpdateSettings({ challengeMode: e.target.checked })
-                }
-                className="h-5 w-5 accent-teal-700 cursor-pointer"
-              />
-            </label>
-
-            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
-              <div>
-                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                  הסתר כותרות והנחיה בעברית (אתגר נוסף)
-                </p>
-                <p className="text-xs text-stone-500 dark:text-slate-400">
-                  קרא את הטקסט באנגלית בלי לדעת מראש על מה הסיפור
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.hideHebrewTitles}
-                onChange={(e) =>
-                  onUpdateSettings({ hideHebrewTitles: e.target.checked })
-                }
-                className="h-5 w-5 accent-teal-700 cursor-pointer"
-              />
-            </label>
-
-            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                כשנגמר הזמן לשאלה
-              </p>
-              <p className="text-xs text-stone-500 dark:text-slate-400">
-                מה לעשות עם שאלה שלא נענתה בזמן
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {([
-                  { value: 'mistake', labelHe: 'ייספר כטעות' },
-                  { value: 'ignore', labelHe: 'ייתעלם (לא נספר)' },
-                ] as const).map((opt) => {
-                  const active = settings.timeoutBehavior === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onUpdateSettings({ timeoutBehavior: opt.value })}
-                      className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                        active
-                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                          : 'border-stone-300 bg-white text-stone-700 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                      }`}
-                    >
-                      {opt.labelHe}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                יעד יומי
-              </p>
-              <p className="text-xs text-stone-500 dark:text-slate-400">
-                כמה שאלות לענות בכל יום כדי לשמור על רצף ימים
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {DAILY_GOAL_OPTIONS.map((g) => {
-                  const active = settings.dailyGoal === g;
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onUpdateSettings({ dailyGoal: g })}
-                      className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                        active
-                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                          : 'border-stone-300 bg-white text-stone-700 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                      }`}
-                    >
-                      {g === 0 ? 'ללא יעד' : g}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onStartExam}
-              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-right cursor-pointer hover:border-teal-500/60 dark:border-slate-800 dark:bg-slate-950/60"
-            >
-              <div>
-                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                  סימולציית מבחן
-                </p>
-                <p className="text-xs text-stone-500 dark:text-slate-400">
-                  25 דקות רצופות של סיפורים והשלמות משפט, עם סיכום בסוף
-                </p>
-              </div>
-              <span className="shrink-0 text-xs font-bold text-teal-700 dark:text-teal-400">התחל</span>
-            </button>
-
             <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
               <div className="flex items-center gap-2.5">
                 {settings.darkMode ? (
@@ -455,6 +512,20 @@ export function SettingsModal({
                 className="h-5 w-5 accent-teal-700 cursor-pointer"
               />
             </label>
+          </div>
+
+          <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">נתונים</h3>
+
+          <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">בדיקת עדכונים</p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">ראה את גרסת האפליקציה ובדוק אם יש עדכון חדש</p>
+            <button
+              type="button"
+              onClick={onOpenVersion}
+              className="mt-2.5 inline-flex min-h-[44px] items-center rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              בדוק עדכונים
+            </button>
           </div>
         </div>
 

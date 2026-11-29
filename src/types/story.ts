@@ -1,4 +1,5 @@
 export type StoryLevel = 'STARTER' | 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
+export type PracticeMode = 'WORDS' | 'SENTENCES' | 'STORIES';
 export type LevelFilter = 'ALL' | StoryLevel;
 
 export interface WordBankItem {
@@ -77,6 +78,10 @@ export interface UserSettings {
   darkMode: boolean;
   /** Receives experimental live updates before everyone else. */
   betaChannel: boolean;
+  /** Main practice type: single words, short sentences or stories. */
+  mode: PracticeMode;
+  /** Speech speed for read-aloud (1 = normal). */
+  ttsRate: number;
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;
@@ -157,6 +162,12 @@ export interface SentenceCompletion {
   correctIndex: number;
   sentenceHe: string;
   explanationHe: string;
+  /** Beginner items only: a word or a short sentence with a Hebrew question. */
+  kind?: 'word' | 'sentence';
+  /** Beginner items: the question shown above the options (Hebrew). */
+  promptHe?: string;
+  /** Beginner sentences: the word that gives the answer, highlighted after answering. */
+  clue?: string;
 }
 
 export type PresentedCompletion = SentenceCompletion;
@@ -202,3 +213,19 @@ export interface ExamResult {
 
 export const DAILY_GOAL_OPTIONS = [0, 5, 10, 20, 30];
 export const EXAM_DURATION_SECONDS = 25 * 60;
+
+/** Rolling record of the last answers in one practice mode. */
+export interface ModeProgress {
+  /** Most recent answers (true = correct), newest last. */
+  results: boolean[];
+  /** Answers ever recorded in this mode. */
+  total: number;
+  /** `total` when the level-up banner was dismissed (null = never). */
+  dismissedAtTotal: number | null;
+}
+
+export const MODE_LABELS_HE: Record<PracticeMode, string> = {
+  WORDS: 'מילים',
+  SENTENCES: 'משפטים',
+  STORIES: 'סיפורים',
+};

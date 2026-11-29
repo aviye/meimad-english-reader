@@ -29,10 +29,13 @@ function splitIntoChunks(sentences: string[]): AudioChunk[] {
   return chunks;
 }
 
+/** Read-aloud speed, set from the settings (1 = normal). */
+export const ttsRate = { value: 0.95 };
+
 function speakWithEnUsVoice(text: string): SpeechSynthesisUtterance {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'en-US';
-  utterance.rate = 0.95;
+  utterance.rate = ttsRate.value;
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     const voices = window.speechSynthesis.getVoices();
@@ -157,7 +160,7 @@ export function useStoryAudio(sentences: string[]) {
         await TextToSpeech.speak({
           text: chunk.text,
           lang: 'en-US',
-          rate: 0.95,
+          rate: ttsRate.value,
           pitch: 1.0,
           volume: 1.0,
         });
@@ -425,7 +428,7 @@ export function useStoryAudio(sentences: string[]) {
           await TextToSpeech.speak({
             text: clean,
             lang: 'en-US',
-            rate: 0.95,
+            rate: ttsRate.value,
             pitch: 1.0,
             volume: 1.0,
           });
