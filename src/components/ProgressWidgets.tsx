@@ -6,6 +6,7 @@ import {
   LevelFilter,
   StoryLevel,
 } from '../types/story';
+import { ACCURACY_TIP, InfoTip } from './InfoTip';
 import { formatCountdown } from './StatsAndTimerBar';
 
 function levelLabel(level: LevelFilter): string {
@@ -301,6 +302,11 @@ export function ExamResultsModal({ result, previous, onClose }: ExamResultsModal
             >
               <span className="text-sm font-semibold text-stone-700 dark:text-slate-200">
                 {r.label}
+                {r.label === 'אחוז דיוק כולל' && (
+                  <span className="ms-1 inline-block align-middle">
+                    <InfoTip text={ACCURACY_TIP} label="מה זה אחוז דיוק?" />
+                  </span>
+                )}
                 {'sub' in r && r.sub && (
                   <span className="block text-xs font-normal text-stone-500 dark:text-slate-400">
                     {r.sub}

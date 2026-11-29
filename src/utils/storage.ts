@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   timeoutBehavior: 'mistake',
   dailyGoal: 10,
   contentType: 'MIXED',
+  userName: null,
 };
 
 export const DEFAULT_DAILY: DailyProgress = {

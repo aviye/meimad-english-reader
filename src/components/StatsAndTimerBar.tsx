@@ -1,3 +1,4 @@
+import { ACCURACY_TIP, InfoTip } from './InfoTip';
 import { ProgressHistory } from './ProgressWidgets';
 import { useRef, useState } from 'react';
 import {
@@ -345,6 +346,7 @@ export function StatsOverviewModal({
               <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
                 <Target className="h-4 w-4 text-[#0F766E] dark:text-[#2DD4BF]" />
                 אחוז דיוק ({stats.correctAnswered}/{stats.totalAnswered})
+                <InfoTip text={ACCURACY_TIP} label="מה זה אחוז דיוק?" />
               </span>
               <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
                 {accuracy}%

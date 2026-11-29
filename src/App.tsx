@@ -76,6 +76,7 @@ import {
   ResetConfirmModal,
   SettingsModal,
 } from './components/ModalsAndSheets';
+import { SplashScreen } from './components/SplashScreen';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import {
@@ -196,6 +197,7 @@ export default function App() {
   const [isRestingView, setIsRestingView] = useState(false);
 
   // Modals
+  const [splashOpen, setSplashOpen] = useState(true);
   const [tutorialOpen, setTutorialOpen] = useState(
     () => !persisted.hasCompletedTutorial
   );
@@ -299,6 +301,7 @@ export default function App() {
   ).length;
 
   const isAnyModalOpen =
+    splashOpen ||
     isTimerPaused ||
     tutorialOpen ||
     summaryOpen ||
@@ -1029,7 +1032,7 @@ export default function App() {
     mistakesOpen,
     statsOpen,
     summaryOpen,
-    tutorialOpen,
+    tutorialOpen: tutorialOpen && !splashOpen,
     celebratingStreak,
     supportiveBreakOpen,
     cycleModalOpen,
@@ -1194,6 +1197,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-stone-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+      {splashOpen && (
+        <SplashScreen
+          userName={persisted.settings.userName}
+          onStart={(name) => {
+            if (name !== null) handleUpdateSettings({ userName: name });
+            setRemainingSeconds(persisted.settings.timerSeconds);
+            setSplashOpen(false);
+          }}
+        />
+      )}
       <ConfettiBurst active={confettiActive} />
 
       {/* Single-Row Top Bar (min 56px + safe-area top) hosting compact stats, timer, and razor-thin progress line */}
@@ -1242,7 +1255,8 @@ export default function App() {
               <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
             </button>
 
-            <button
+            {!exam && (
+<button
               type="button"
               data-tour="mistakes"
               onClick={() => setMistakesOpen(true)}
@@ -1257,6 +1271,7 @@ export default function App() {
                 </span>
               )}
             </button>
+)}
 
             <button
               type="button"
@@ -1429,7 +1444,7 @@ export default function App() {
       )}
 
       {/* Modals */}
-      <CoachMarkTour isOpen={tutorialOpen} onClose={handleCloseTutorial} />
+      <CoachMarkTour isOpen={tutorialOpen && !splashOpen} onClose={handleCloseTutorial} />
 
       <StatsOverviewModal
         isOpen={statsOpen}
