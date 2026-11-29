@@ -19,6 +19,7 @@ import { useStoryAudio } from './hooks/useStoryAudio';
 import {
   AnswerOutcome,
   CompletionOutcome,
+  ContentType,
   EXAM_DURATION_SECONDS,
   ExamResult,
   PresentedCompletion,
@@ -448,14 +449,21 @@ exam ? null : shouldSuggestLevelUp(persisted);
 
   // After a finished story (or exercise): sometimes serve a sentence-completion
   // exercise instead of the next story.
-  const advanceToNext = useCallback(() => {
+  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType }) => {
+    const level = opts?.level ?? persisted.settings.selectedLevel;
+    // Exam mode always mixes stories and exercises.
+    const contentType = examRef.current
+      ? 'MIXED'
+      : (opts?.contentType ?? persisted.settings.contentType);
     const wantExercise =
-      exercisesInRowRef.current < MAX_EXERCISES_IN_ROW &&
-      Math.random() < EXERCISE_CHANCE;
+      contentType === 'COMPLETIONS' ||
+      (contentType === 'MIXED' &&
+        exercisesInRowRef.current < MAX_EXERCISES_IN_ROW &&
+        Math.random() < EXERCISE_CHANCE);
     if (wantExercise) {
       const { item, resetSeen } = pickRandomCompletion(
         persisted.seenCompletionIds,
-        persisted.settings.selectedLevel,
+        level,
         currentExercise?.level ?? currentStory.level
       );
       if (item) {
@@ -474,15 +482,24 @@ exam ? null : shouldSuggestLevelUp(persisted);
         return;
       }
     }
-    loadNextRandomStory();
+    loadNextRandomStory(undefined, undefined, level);
   }, [
     persisted.seenCompletionIds,
+    persisted.settings.contentType,
     persisted.settings.selectedLevel,
     currentExercise,
     currentStory.level,
     stopAudio,
     loadNextRandomStory,
   ]);
+
+  // Completions-only mode: start on an exercise instead of the initial story.
+  useEffect(() => {
+    if (persisted.settings.contentType === 'COMPLETIONS' && !tutorialOpen) {
+      advanceToNext();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSelectCompletion = useCallback(
     (selectedIdx: number) => {
@@ -729,7 +746,17 @@ exam ? null : shouldSuggestLevelUp(persisted);
         setRemainingSeconds(partial.timerSeconds);
         setIsTimerPaused(false);
       }
-      if (partial.selectedLevel && partial.selectedLevel !== persisted.settings.selectedLevel) {
+      const levelChanged =
+        !!partial.selectedLevel && partial.selectedLevel !== persisted.settings.selectedLevel;
+      const typeChanged =
+        !!partial.contentType && partial.contentType !== persisted.settings.contentType;
+      const newLevel = partial.selectedLevel ?? persisted.settings.selectedLevel;
+      const newType = partial.contentType ?? persisted.settings.contentType;
+      if (newType === 'COMPLETIONS' && (levelChanged || (typeChanged && !currentExercise))) {
+        advanceToNext({ level: newLevel, contentType: newType });
+      } else if (newType === 'STORIES' && typeChanged && currentExercise) {
+        loadNextRandomStory(persisted.seenStoryIds, persisted.settings.allowRepeatsAfterCycle, newLevel);
+      } else if (levelChanged) {
         loadNextRandomStory(
           persisted.seenStoryIds,
           persisted.settings.allowRepeatsAfterCycle,
@@ -738,6 +765,9 @@ exam ? null : shouldSuggestLevelUp(persisted);
       }
     },
     [
+      advanceToNext,
+      currentExercise,
+      persisted.settings.contentType,
       persisted.settings.selectedLevel,
       persisted.settings.allowRepeatsAfterCycle,
       persisted.seenStoryIds,
@@ -801,8 +831,12 @@ exam ? null : shouldSuggestLevelUp(persisted);
 
   const closeExamResult = useCallback(() => {
     setExamResult(null);
-    loadNextRandomStory();
-  }, [loadNextRandomStory]);
+    if (persisted.settings.contentType === 'COMPLETIONS') {
+      advanceToNext();
+    } else {
+      loadNextRandomStory();
+    }
+  }, [loadNextRandomStory, advanceToNext, persisted.settings.contentType]);
 
   // Exam countdown (wall-clock based, so it cannot drift or be paused)
   useEffect(() => {
@@ -1191,7 +1225,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
             outcome={exerciseOutcome}
             fontScale={persisted.settings.fontScale}
             onSelectOption={handleSelectCompletion}
-            onContinue={advanceToNext}
+            onContinue={() => advanceToNext()}
           />
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
@@ -1212,7 +1246,9 @@ exam ? null : shouldSuggestLevelUp(persisted);
                 onDisableChallengeMode={() =>
                   handleUpdateSettings({ challengeMode: false })
                 }
-                onSkipStory={() => loadNextRandomStory()}
+                onSkipStory={() =>
+                  persisted.settings.contentType === 'COMPLETIONS' ? advanceToNext() : loadNextRandomStory()
+                }
               />
             </div>
 
@@ -1284,7 +1320,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
         storyTitleHe={currentStory.titleHe}
         storyLevel={currentStory.level}
         results={storyResults}
-        onStartNextStory={advanceToNext}
+        onStartNextStory={() => advanceToNext()}
       />
 
       <StreakCelebrationModal
