@@ -77,6 +77,7 @@ import {
   SettingsModal,
 } from './components/ModalsAndSheets';
 import { SplashScreen } from './components/SplashScreen';
+import { useNotifyAppReady, useOtaUpdate } from './ota/useOtaUpdate';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import {
@@ -198,6 +199,9 @@ export default function App() {
 
   // Modals
   const [splashOpen, setSplashOpen] = useState(true);
+  useNotifyAppReady();
+  const ota = useOtaUpdate(!splashOpen);
+  const otaPreview = import.meta.env.VITE_OTA_PREVIEW === '1';
   const [tutorialOpen, setTutorialOpen] = useState(
     () => !persisted.hasCompletedTutorial
   );
@@ -1207,6 +1211,32 @@ export default function App() {
             setSplashOpen(false);
           }}
         />
+      )}
+      {(ota.updateReady || otaPreview) && !exam && !splashOpen && (
+        <div
+          role="status"
+          className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-teal-300 bg-white px-4 py-3 text-sm shadow-lg dark:border-teal-700 dark:bg-slate-800"
+        >
+          <span className="font-semibold text-stone-800 dark:text-slate-100">
+            עדכון חדש מוכן
+          </span>
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void ota.applyNow()}
+              className="min-h-[40px] rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white cursor-pointer dark:bg-teal-600"
+            >
+              לחץ לרענון
+            </button>
+            <button
+              type="button"
+              onClick={ota.dismiss}
+              className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-stone-500 cursor-pointer dark:text-slate-400"
+            >
+              אחר כך
+            </button>
+          </span>
+        </div>
       )}
       <ConfettiBurst active={confettiActive} />
 

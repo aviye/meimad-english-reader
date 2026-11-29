@@ -144,3 +144,47 @@ jobs:
           body: "גרסה אחרונה להתקנה ועדכון ישיר ללא הסרת האפליקציה: **v1.0.${{ github.run_number }}**"
           make_latest: "false"
           files: android/app/build/outputs/apk/release/meimad-english.apk
+
+      # ---- Live (OTA) web updates -------------------------------------------
+      # Publishes the same web build as a signed bundle on the public "ota"
+      # branch. Installed apps check it on open. Native changes (plugins,
+      # permissions, capacitor.config) raise minNativeBuild automatically, so a
+      # bundle never reaches an APK that cannot run it.
+      - name: Publish OTA bundle
+        if: steps.keystore.outputs.has_keystore == 'true'
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "OTA_SIGNING_KEY not set, skipping OTA publish."
+            exit 0
+          fi
+          NATIVE_HASH=$(node -e '
+            const fs = require("fs"), c = require("crypto");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const deps = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })
+              .filter(([k]) => /capacitor|capgo/i.test(k)).sort().join(",");
+            const cfg = fs.readFileSync("capacitor.config.ts", "utf8");
+            process.stdout.write(c.createHash("sha256").update(deps + "|" + cfg).digest("hex"));
+          ')
+          PREV_HASH=""; PREV_MIN=0
+          git fetch --depth=1 origin ota:refs/remotes/origin/ota 2>/dev/null || true
+          if git cat-file -e origin/ota:native-state.json 2>/dev/null; then
+            git show origin/ota:native-state.json > /tmp/prev-native.json
+            PREV_HASH=$(node -p 'require("/tmp/prev-native.json").hash')
+            PREV_MIN=$(node -p 'require("/tmp/prev-native.json").minNativeBuild')
+          fi
+          if [ "$NATIVE_HASH" != "$PREV_HASH" ]; then MIN_NATIVE=$RUN_NUMBER; else MIN_NATIVE=$PREV_MIN; fi
+          echo "minNativeBuild=$MIN_NATIVE"
+          node scripts/build-ota.mjs /tmp/ota-out "$RUN_NUMBER" "$MIN_NATIVE"
+          printf '{"hash":"%s","minNativeBuild":%s}\n' "$NATIVE_HASH" "$MIN_NATIVE" > /tmp/ota-out/native-state.json
+          cd /tmp/ota-out
+          git init -q -b ota
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "OTA bundle 1.0.$RUN_NUMBER"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" ota

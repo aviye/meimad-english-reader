@@ -8,6 +8,18 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   plugins: {
+    // Self-hosted live updates (see src/ota). Manual mode: the app itself checks
+    // our own GitHub-hosted files; nothing is sent to Capgo servers.
+    CapacitorUpdater: {
+      autoUpdate: false,
+      updateUrl: '',
+      statsUrl: '',
+      channelUrl: '',
+      appReadyTimeout: 15000,
+      resetWhenUpdate: true,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+    },
     StatusBar: {
       overlaysWebView: false,
       style: 'LIGHT',

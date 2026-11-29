@@ -1,64 +1,59 @@
-# מימ״ד באנגלית — Meimad English Reader
+<div dir="rtl">
 
-אפליקציה לתרגול הבנת הנקרא באנגלית בפורמט מבחני מימ״ד, מותאמת לילדים ולמתחילים:
-סיפורים קצרים באנגלית בשלוש רמות קושי, שאלות אמריקאיות עם הסבר בעברית, הקראה
-קולית של הטקסט ושל מילים בודדות, מחסן מילים, טיימר, ניקוד, רצפי הצלחה ורשימת
-שאלות לחזרה.
+# מימ"ד אנגלית
 
-## איך האפליקציה בנויה
+אפליקציה לאנדרואיד לאימון קריאה והבנת הנקרא באנגלית, בעברית ובכיוון ימין לשמאל.
+מיועדת לתלמידים שמתכוננים לבחינות באנגלית, ולכל מי שרוצה לתרגל קריאה יום יום, בקצב שלו.
 
-- **React + TypeScript + Vite** — אפליקציית ווב רגילה (הקוד ב־`src/`).
-- **Tailwind CSS 4** — עיצוב. כל המסך בעברית RTL, והטקסטים האנגליים מסומנים
-  `dir="ltr"`.
-- **Capacitor** — עוטף את הווב ויוצר ממנה אפליקציית אנדרויד
-  (`capacitor.config.ts`). ההקראה באנדרויד עובדת דרך פלאגין ה־TTS של המכשיר,
-  בלי צורך בשרת.
-- **`server.ts`** — שרת Express קטן שמשמש רק להרצה בתוך Google AI Studio
-  (כולל פרוקסי ל־TTS). באפליקציית האנדרויד הוא לא נחוץ.
-- **`src/data/stories/`** — כל התוכן: 305 סיפורים ב־6 קבצים. כל סיפור כולל
-  משפטים, מחסן מילים ושאלות עם `correctIndex`, `evidenceSentenceIndices`
-  (המשפטים שמוכיחים את התשובה) והסבר בעברית.
-- **שמירת התקדמות** — `localStorage` בלבד (ניקוד, רצף, טעויות, הגדרות). אין
-  חשבון משתמש ואין שליחת מידע החוצה.
+<p align="center">
+<img src="docs/screenshots/1-story.png" width="180" alt="סיפור וקריאה">
+<img src="docs/screenshots/2-completion.png" width="180" alt="השלמת משפטים">
+<img src="docs/screenshots/3-progress.png" width="180" alt="התקדמות">
+<img src="docs/screenshots/5-dark.png" width="180" alt="מצב כהה">
+</p>
 
-## הרצה בפיתוח
+## התקנה
 
-```bash
-npm install --legacy-peer-deps
-npm run dev        # שרת הפיתוח של AI Studio (Express + Vite)
-npm run lint       # בדיקת טיפוסים (tsc)
-npm run build      # בניית production לתיקיית dist/
-```
+1. פתח במכשיר האנדרואיד את [דף ההורדה](https://github.com/aviye/meimad-english-reader/releases/tag/latest).
+2. הורד את הקובץ `meimad-english.apk`.
+3. פתח אותו ואשר התקנה. אם המכשיר מבקש, אשר "התקנה ממקורות לא ידועים" לדפדפן שבו הורדת.
 
-## בניית APK לאנדרויד
+האפליקציה מבקשת רק גישה לאינטרנט.
 
-כל push לענף `main` מריץ את ה־workflow ב־
-`.github/workflows/build-android.yml`:
+## עדכונים
 
-1. בונה את הווב (`npm run build`).
-2. יוצר/מסנכרן פרויקט אנדרויד עם Capacitor ומייצר אייקונים ומסכי splash.
-3. אם מוגדרים הסודות `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
-   `KEY_PASSWORD` — בונה **APK חתום** ומפרסם אותו כ־GitHub Release
-   (כולל Release מתגלגל בשם `latest` לקישור התקנה יציב).
-4. בלי הסודות — בונה APK במצב debug בלבד (מתאים לבדיקות, לא להפצה).
+מתקינים את האפליקציה פעם אחת. מכאן והלאה העדכונים מגיעים לבד.
+בכל פתיחה האפליקציה בודקת אם יש גרסה חדשה, מורידה אותה ברקע ומתקינה אותה בפתיחה הבאה.
+אפשר גם ללחוץ על "לחץ לרענון" בהודעה שמופיעה ולקבל את העדכון מיד.
+ההתקדמות, ההגדרות והסטטיסטיקות נשמרות בכל עדכון.
 
-## הוספת סיפורים חדשים
+כל עדכון נבדק לפני ההתקנה: החתימה והסכום הבדוק (SHA-256) חייבים להתאים, ועדכון פגום לא מותקן.
+שינוי שדורש גרסת אנדרואיד חדשה, כמו הרשאה חדשה, יגיע כקובץ APK חדש להתקנה ידנית.
 
-מוסיפים אובייקט חדש לאחד הקבצים ב־`src/data/stories/` לפי הטיפוס `Story` ב־
-`src/types/story.ts`. שימו לב:
+## מה יש באפליקציה
 
-- `id` ייחודי לסיפור ולכל שאלה.
-- `correctIndex` בתוך טווח מערך ה־`options` (התשובות מעורבבות אוטומטית
-  בכל הצגה).
-- `evidenceSentenceIndices` מצביע על מספרי המשפטים (מ־0) שמוכיחים את התשובה.
-- מילי מחסן המילים צריכות להופיע בטקסט עצמו.
+- **סיפורים קצרים** באנגלית עם שאלות הבנה, ב-4 רמות קושי: קצרים וקלים מאוד, מילים קלות מאוד, מילים קלות, ורגיל.
+- **השלמת משפטים** עם ארבע אפשרויות ומשוב מיידי.
+- **סימולציית מבחן** עם שעון, בלי רמזים, וסיכום בסוף.
+- **טיימר** לכל סיפור, אפשר גם לעבוד בלי הגבלת זמן.
+- **שאלות לחזרה**: טעויות חוזרות לתרגול עד שהן נקלטות.
+- **התקדמות**: אחוז דיוק, רצף ימים, שיא אישי, ותמונת סיכום לשיתוף.
+- **יעד יומי** שאפשר להתאים אישית.
+- **הקראה** בקול של הסיפורים והמשפטים.
+- **מצב כהה** ופריסה מותאמת לטלפון.
+- אפשר להתחיל בלי להירשם, וכל הנתונים נשארים במכשיר.
 
-## Data validation
+</div>
 
-`npm run validate` checks every story (unique ids, option/answer/evidence indices in range, non-empty Hebrew explanations, level names, STARTER stories shorter than BASIC). Run it after adding stories.
+---
 
-Story levels: `STARTER` (very short and easy, 4 sentences), `BASIC`, `INTERMEDIATE`, `ADVANCED`. New stories go in a new `src/data/stories/partN.ts` file registered in `index.ts`.
+## English
 
-## Signing
+**Meimad English** is a Hebrew (RTL) Android app for practicing English reading comprehension.
+It has 325 short stories in 4 difficulty levels, 977 questions, 246 sentence-completion exercises,
+a timed exam simulation, a spaced-repetition list for mistakes, progress stats, a daily goal,
+text-to-speech and dark mode. Everything is stored on the device.
 
-CI signs release APKs with the keystore stored in the repo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Keep that keystore safe: if it is lost, the app cannot be updated in place again.
+**Install:** download `meimad-english.apk` from the [latest release](https://github.com/aviye/meimad-english-reader/releases/tag/latest).
+After the first install, web-layer updates are delivered automatically as signed, checksum-verified bundles.
+Changes that need native code (new permissions or plugins) ship as a new APK.
