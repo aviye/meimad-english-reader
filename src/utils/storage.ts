@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   betaChannel: false,
   mode: 'STORIES',
   ttsRate: 0.95,
+  autoRead: true,
   soundAndHapticsEnabled: true,
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',

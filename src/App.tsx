@@ -1491,6 +1491,7 @@ export default function App() {
             fontScale={persisted.settings.fontScale}
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
+            autoRead={persisted.settings.autoRead}
             onSpeak={(t) => void pronounceWord(t)}
           />
           ) : (

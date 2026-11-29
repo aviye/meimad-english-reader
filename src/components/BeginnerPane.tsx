@@ -8,6 +8,7 @@ interface BeginnerPaneProps {
   onSelectOption: (idx: number) => void;
   onContinue: () => void;
   /** Reads English text aloud (a word or a whole sentence). */
+  autoRead: boolean;
   onSpeak: (text: string) => void;
 }
 
@@ -28,6 +29,7 @@ export function BeginnerPane({
   fontScale,
   onSelectOption,
   onContinue,
+  autoRead,
   onSpeak,
 }: BeginnerPaneProps) {
   const answered = outcome.status !== 'unanswered';
@@ -35,8 +37,9 @@ export function BeginnerPane({
   const mainSize = Math.round((isWord ? 52 : 34) * fontScale);
   const optionSize = Math.round(22 * fontScale);
 
-  // Read the item aloud when it appears.
+  // Read the item aloud when it appears (unless the user turned auto-read off).
   useEffect(() => {
+    if (!autoRead) return;
     onSpeak(exercise.sentence);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise.id]);
