@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react';
 import { MODE_LABELS_HE, ModeProgress, PracticeMode } from '../types/story';
 import { isModeReady, modeAccuracy } from '../utils/progress';
 
@@ -39,12 +38,6 @@ export function ModeTabs({ mode, progress, onSelect }: ModeTabsProps) {
           >
             <span className="inline-flex items-center gap-1">
               {MODE_LABELS_HE[m]}
-              {ready && (
-                <Check
-                  className={`h-4 w-4 ${active ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`}
-                  aria-label="שליטה טובה"
-                />
-              )}
             </span>
             <span
               className={`h-1.5 w-full overflow-hidden rounded-full ${
