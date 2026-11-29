@@ -6,6 +6,7 @@ export interface PersistedState {
   stats: UserStats;
   settings: UserSettings;
   seenStoryIds: string[];
+  seenCompletionIds: string[];
   mistakes: MistakeRecord[];
   hasCompletedTutorial: boolean;
 }
@@ -34,6 +35,7 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
   stats: DEFAULT_STATS,
   settings: DEFAULT_SETTINGS,
   seenStoryIds: [],
+  seenCompletionIds: [],
   mistakes: [],
   hasCompletedTutorial: false,
 };
@@ -48,6 +50,7 @@ export function loadPersistedState(): PersistedState {
       stats: { ...DEFAULT_STATS, ...(parsed.stats || {}) },
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
       seenStoryIds: Array.isArray(parsed.seenStoryIds) ? parsed.seenStoryIds : [],
+      seenCompletionIds: Array.isArray(parsed.seenCompletionIds) ? parsed.seenCompletionIds : [],
       mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
       hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
     };

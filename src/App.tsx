@@ -14,9 +14,12 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { ALL_STORIES } from './data/stories';
+import { SENTENCE_COMPLETIONS } from './data/completions';
 import { useStoryAudio } from './hooks/useStoryAudio';
 import {
   AnswerOutcome,
+  CompletionOutcome,
+  PresentedCompletion,
   LevelFilter,
   MistakeRecord,
   PresentedStory,
@@ -24,7 +27,7 @@ import {
   StoryQuestionResult,
   UserSettings,
 } from './types/story';
-import { preparePresentedStory } from './utils/shuffle';
+import { prepareCompletion, preparePresentedStory } from './utils/shuffle';
 import { playFeedbackSound } from './utils/soundFeedback';
 import {
   DEFAULT_PERSISTED_STATE,
@@ -40,6 +43,7 @@ import {
 } from './components/StatsAndTimerBar';
 import { PassagePane } from './components/PassagePane';
 import { QuestionPane } from './components/QuestionPane';
+import { CompletionPane } from './components/CompletionPane';
 import {
   CycleCompletedModal,
   MistakesReviewModal,
@@ -58,6 +62,29 @@ function getStoriesByLevel(stories: Story[], levelFilter: LevelFilter): Story[] 
   if (levelFilter === 'ALL') return stories;
   const filtered = stories.filter((s) => s.level === levelFilter);
   return filtered.length > 0 ? filtered : stories;
+}
+
+/** Chance that the next item after a finished story is a sentence-completion exercise. */
+const EXERCISE_CHANCE = 0.5;
+/** Never serve more than this many exercises in a row. */
+const MAX_EXERCISES_IN_ROW = 2;
+
+function pickRandomCompletion(
+  seenIds: string[],
+  levelFilter: LevelFilter,
+  fallbackLevel: LevelFilter
+) {
+  const level = levelFilter === 'ALL' ? fallbackLevel : levelFilter;
+  const pool = SENTENCE_COMPLETIONS.filter(
+    (c) => level === 'ALL' || c.level === level
+  );
+  if (pool.length === 0) return { item: null, resetSeen: false };
+  const seen = new Set(seenIds);
+  let candidates = pool.filter((c) => !seen.has(c.id));
+  const resetSeen = candidates.length === 0;
+  if (resetSeen) candidates = pool;
+  const item = candidates[Math.floor(Math.random() * candidates.length)];
+  return { item, resetSeen };
 }
 
 function pickRandomStory(
@@ -105,6 +132,12 @@ export default function App() {
     );
     return preparePresentedStory(story ?? ALL_STORIES[0]);
   });
+
+  const [currentExercise, setCurrentExercise] = useState<PresentedCompletion | null>(null);
+  const [exerciseOutcome, setExerciseOutcome] = useState<CompletionOutcome>({
+    status: 'unanswered',
+  });
+  const exercisesInRowRef = useRef(0);
 
   const [questionIndex, setQuestionIndex] = useState(0);
   const [outcome, setOutcome] = useState<AnswerOutcome>({ status: 'unanswered' });
@@ -209,6 +242,7 @@ export default function App() {
   useEffect(() => {
     if (
       isReviewMode ||
+      currentExercise ||
       persisted.settings.timerSeconds === 0 ||
       outcome.status !== 'unanswered' ||
       isAnyModalOpen
@@ -289,6 +323,7 @@ export default function App() {
     return () => window.clearInterval(timerId);
   }, [
     isReviewMode,
+    currentExercise,
     persisted.settings.timerSeconds,
     persisted.settings.soundAndHapticsEnabled,
     persisted.settings.timeoutBehavior,
@@ -336,6 +371,8 @@ export default function App() {
         return;
       }
 
+      setCurrentExercise(null);
+      exercisesInRowRef.current = 0;
       setIsReviewMode(false);
       setIsRestingView(false);
       setIsTimerPaused(false);
@@ -354,6 +391,103 @@ export default function App() {
       persisted.settings.selectedLevel,
       persisted.settings.timerSeconds,
       currentStory.id,
+    ]
+  );
+
+  // After a finished story (or exercise): sometimes serve a sentence-completion
+  // exercise instead of the next story.
+  const advanceToNext = useCallback(() => {
+    const wantExercise =
+      exercisesInRowRef.current < MAX_EXERCISES_IN_ROW &&
+      Math.random() < EXERCISE_CHANCE;
+    if (wantExercise) {
+      const { item, resetSeen } = pickRandomCompletion(
+        persisted.seenCompletionIds,
+        persisted.settings.selectedLevel,
+        currentExercise?.level ?? currentStory.level
+      );
+      if (item) {
+        stopAudio();
+        if (resetSeen) {
+          setPersisted((prev) => ({ ...prev, seenCompletionIds: [] }));
+        }
+        exercisesInRowRef.current += 1;
+        setIsReviewMode(false);
+        setIsRestingView(false);
+        setIsTimerPaused(false);
+        setSummaryOpen(false);
+        setCurrentExercise(prepareCompletion(item));
+        setExerciseOutcome({ status: 'unanswered' });
+        setStoryChangedNotice(true);
+        return;
+      }
+    }
+    loadNextRandomStory();
+  }, [
+    persisted.seenCompletionIds,
+    persisted.settings.selectedLevel,
+    currentExercise,
+    currentStory.level,
+    stopAudio,
+    loadNextRandomStory,
+  ]);
+
+  const handleSelectCompletion = useCallback(
+    (selectedIdx: number) => {
+      if (!currentExercise || exerciseOutcome.status !== 'unanswered') return;
+      const isCorrect = selectedIdx === currentExercise.correctIndex;
+      playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
+      const exerciseId = currentExercise.id;
+
+      if (isCorrect) {
+        const bonus = Math.min(10, persisted.stats.currentStreak * 2);
+        const pointsEarned = 10 + bonus;
+        const nextStreak = persisted.stats.currentStreak + 1;
+        setConsecutiveErrors(0);
+        setExerciseOutcome({ status: 'correct', selectedIndex: selectedIdx, pointsEarned });
+        setPersisted((prev) => ({
+          ...prev,
+          stats: {
+            score: prev.stats.score + pointsEarned,
+            totalAnswered: prev.stats.totalAnswered + 1,
+            correctAnswered: prev.stats.correctAnswered + 1,
+            currentStreak: nextStreak,
+            bestStreak: Math.max(prev.stats.bestStreak, nextStreak),
+          },
+          seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+            ? prev.seenCompletionIds
+            : [...prev.seenCompletionIds, exerciseId],
+        }));
+        if (nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
+          setConfettiActive(true);
+          setCelebratingStreak(nextStreak);
+        }
+      } else {
+        setExerciseOutcome({ status: 'incorrect', selectedIndex: selectedIdx });
+        setPersisted((prev) => ({
+          ...prev,
+          stats: {
+            ...prev.stats,
+            totalAnswered: prev.stats.totalAnswered + 1,
+            currentStreak: 0,
+          },
+          seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+            ? prev.seenCompletionIds
+            : [...prev.seenCompletionIds, exerciseId],
+        }));
+        const nextErrCount = consecutiveErrors + 1;
+        setConsecutiveErrors(nextErrCount);
+        if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
+          setSupportiveBreakOpen(true);
+        }
+      }
+    },
+    [
+      currentExercise,
+      exerciseOutcome.status,
+      persisted.settings.soundAndHapticsEnabled,
+      persisted.stats.currentStreak,
+      consecutiveErrors,
     ]
   );
 
@@ -637,6 +771,7 @@ export default function App() {
         (q) => q.id === mistake.questionId
       );
       stopAudio();
+      setCurrentExercise(null);
       setIsReviewMode(true);
       setIsRestingView(false);
       setIsTimerPaused(false);
@@ -657,6 +792,8 @@ export default function App() {
       hasCompletedTutorial: true,
     };
     setPersisted(freshState);
+    setCurrentExercise(null);
+    exercisesInRowRef.current = 0;
     setResetConfirmOpen(false);
     setIsReviewMode(false);
     setIsRestingView(false);
@@ -762,7 +899,7 @@ export default function App() {
               totalStoriesCount={activePoolStories.length}
               timerSeconds={persisted.settings.timerSeconds}
               remainingSeconds={remainingSeconds}
-              isReviewMode={isReviewMode}
+              isReviewMode={isReviewMode || currentExercise !== null}
               isPaused={isTimerPaused}
               onTogglePause={() => {
                 if (!isTimerPaused) {
@@ -874,6 +1011,14 @@ export default function App() {
               </button>
             </div>
           </section>
+        ) : currentExercise ? (
+          <CompletionPane
+            exercise={currentExercise}
+            outcome={exerciseOutcome}
+            fontScale={persisted.settings.fontScale}
+            onSelectOption={handleSelectCompletion}
+            onContinue={advanceToNext}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
             {/* Passage + Inline Speaker TTS + Word Bank + Distinct Story Switcher */}
@@ -916,7 +1061,7 @@ export default function App() {
       </main>
 
       {/* Thumb-friendly Mobile Sticky Action Bar — only for advancing questions once answered */}
-      {!isRestingView && isAnswered && (
+      {!isRestingView && !currentExercise && isAnswered && (
         <div
           className={`safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md transition-[filter] duration-200 lg:hidden dark:border-slate-800 dark:bg-slate-900/95 ${
             isTimerPaused ? 'blur-md pointer-events-none select-none' : ''
@@ -957,7 +1102,7 @@ export default function App() {
         storyTitleHe={currentStory.titleHe}
         storyLevel={currentStory.level}
         results={storyResults}
-        onStartNextStory={() => loadNextRandomStory()}
+        onStartNextStory={advanceToNext}
       />
 
       <StreakCelebrationModal

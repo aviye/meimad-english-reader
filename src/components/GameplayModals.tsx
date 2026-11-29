@@ -133,7 +133,7 @@ export function StorySummaryModal({
           onClick={onStartNextStory}
           className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
         >
-          <span>עבור לסיפור חדש</span>
+          <span>המשך</span>
           <ArrowLeft className="h-4 w-4" />
         </button>
       </div>

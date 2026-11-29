@@ -1,5 +1,6 @@
 // Validates all story data. Run with: npm run validate
 import { ALL_STORIES } from '../src/data/stories';
+import { SENTENCE_COMPLETIONS } from '../src/data/completions';
 import { LEVEL_LABELS_HE } from '../src/types/story';
 
 const errors: string[] = [];
@@ -58,6 +59,32 @@ for (const [level, v] of Object.entries(stats)) {
 }
 if (stats.STARTER && stats.BASIC && stats.STARTER.words / stats.STARTER.stories >= stats.BASIC.words / stats.BASIC.stories)
   err('STARTER stories must be shorter than BASIC on average');
+
+// Sentence-completion exercises
+const completionIds = new Set<string>();
+const perLevel: Record<string, number> = {};
+for (const c of SENTENCE_COMPLETIONS) {
+  const w = `completion ${c.id}`;
+  if (completionIds.has(c.id)) err(`${w}: duplicate id`);
+  completionIds.add(c.id);
+  if (!(c.level in LEVEL_LABELS_HE)) err(`${w}: unknown level ${c.level}`);
+  perLevel[c.level] = (perLevel[c.level] ?? 0) + 1;
+  if (c.sentence.split('___').length !== 2) err(`${w}: sentence must contain exactly one ___ blank`);
+  if (!Array.isArray(c.options) || c.options.length < 3) err(`${w}: needs at least 3 options`);
+  if (new Set(c.options.map((o) => o.trim().toLowerCase())).size !== c.options.length)
+    err(`${w}: duplicate options`);
+  if (c.options.some((o) => !o.trim())) err(`${w}: empty option`);
+  if (!Number.isInteger(c.correctIndex) || c.correctIndex < 0 || c.correctIndex >= c.options.length)
+    err(`${w}: correctIndex out of range`);
+  if (!c.sentenceHe?.trim()) err(`${w}: empty sentenceHe`);
+  if (!c.explanationHe?.trim()) err(`${w}: empty explanationHe`);
+  if (!/[\u0590-\u05FF]/.test(c.explanationHe ?? '')) err(`${w}: explanationHe should be Hebrew`);
+}
+console.log(`Sentence completions: ${SENTENCE_COMPLETIONS.length}`);
+for (const [level, n] of Object.entries(perLevel)) console.log(`  ${level}: ${n}`);
+for (const level of Object.keys(LEVEL_LABELS_HE)) {
+  if (!perLevel[level]) err(`no sentence completions for level ${level}`);
+}
 
 for (const w of warnings) console.warn('WARN', w);
 if (errors.length) {

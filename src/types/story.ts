@@ -127,3 +127,21 @@ export const TIMER_PRESETS: TimerPreset[] = [
   { seconds: 180, labelHe: '3 דקות' },
   { seconds: 300, labelHe: '5 דקות' },
 ];
+
+/** Fill-in-the-blank exercise served in place of a story. The blank is "___". */
+export interface SentenceCompletion {
+  id: string;
+  level: StoryLevel;
+  sentence: string;
+  options: string[];
+  correctIndex: number;
+  sentenceHe: string;
+  explanationHe: string;
+}
+
+export type PresentedCompletion = SentenceCompletion;
+
+export type CompletionOutcome =
+  | { status: 'unanswered' }
+  | { status: 'correct'; selectedIndex: number; pointsEarned: number }
+  | { status: 'incorrect'; selectedIndex: number };
