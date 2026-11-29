@@ -27,6 +27,8 @@ interface StorySummaryModalProps {
   storyTitleHe: string;
   storyLevel: StoryLevel;
   results: StoryQuestionResult[];
+  newScoreBest?: boolean;
+  newFastBest?: boolean;
   onStartNextStory: () => void;
 }
 
@@ -35,9 +37,13 @@ export function StorySummaryModal({
   storyTitleHe,
   storyLevel,
   results,
+  newScoreBest = false,
+  newFastBest = false,
   onStartNextStory,
 }: StorySummaryModalProps) {
   if (!isOpen) return null;
+  const timed = results.filter((r) => typeof r.timeMs === 'number');
+  const avgMs = timed.length > 0 ? timed.reduce((s, r) => s + (r.timeMs ?? 0), 0) / timed.length : null;
 
   const correctCount = results.filter((r) => r.status === 'correct').length;
   const totalPoints = results.reduce((sum, r) => sum + r.pointsEarned, 0);
@@ -73,6 +79,27 @@ export function StorySummaryModal({
               </strong>
             </span>
           </div>
+          {avgMs !== null && (
+            <p className="mt-2 text-xs font-semibold text-stone-600 dark:text-slate-300">
+              זמן ממוצע לשאלה: <span className="font-num">{(avgMs / 1000).toFixed(1)}</span> שנ׳
+            </p>
+          )}
+          {(newScoreBest || newFastBest) && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {newScoreBest && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  שיא אישי חדש בניקוד
+                </span>
+              )}
+              {newFastBest && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  שיא אישי חדש במהירות
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mt-4 space-y-3">
@@ -102,6 +129,11 @@ export function StorySummaryModal({
                     className="font-reading text-sm font-semibold text-stone-900 dark:text-slate-100"
                   >
                     {idx + 1}. {res.promptEn}
+                    {typeof res.timeMs === 'number' && (
+                      <span className="font-num ms-2 text-xs font-normal text-stone-500 dark:text-slate-400">
+                        {(res.timeMs / 1000).toFixed(1)}s
+                      </span>
+                    )}
                   </p>
                   {res.status !== 'correct' && (
                     <div className="space-y-0.5 text-stone-700 dark:text-slate-300">
