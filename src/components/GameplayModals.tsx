@@ -143,11 +143,14 @@ export function StorySummaryModal({
 
 interface StreakCelebrationModalProps {
   streakCount: number | null;
+  /** Beginner words/sentences: no story wording. */
+  beginner?: boolean;
   onContinue: () => void;
 }
 
 export function StreakCelebrationModal({
   streakCount,
+  beginner = false,
   onContinue,
 }: StreakCelebrationModalProps) {
   if (!streakCount) return null;
@@ -173,8 +176,9 @@ export function StreakCelebrationModal({
           אתה בתנופה אדירה!
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-slate-300">
-          הריכוז והקריאה שלך באנגלית משתפרים מסיפור לסיפור. המשך לשמור על הקצב
-          המצוין הזה!
+          {beginner
+            ? 'האנגלית שלך משתפרת מתרגיל לתרגיל. המשך לשמור על הקצב המצוין הזה!'
+            : 'הריכוז והקריאה שלך באנגלית משתפרים מסיפור לסיפור. המשך לשמור על הקצב המצוין הזה!'}
         </p>
 
         <button
@@ -194,6 +198,8 @@ interface SupportiveBreakModalProps {
   isOpen: boolean;
   onTakeBreak: () => void;
   onSwitchToVeryEasy: () => void;
+  /** Beginner words/sentences have no easier story level to switch to. */
+  hideEasier?: boolean;
   onKeepPlaying: () => void;
 }
 
@@ -201,6 +207,7 @@ export function SupportiveBreakModal({
   isOpen,
   onTakeBreak,
   onSwitchToVeryEasy,
+  hideEasier = false,
   onKeepPlaying,
 }: SupportiveBreakModalProps) {
   if (!isOpen) return null;
@@ -241,6 +248,7 @@ export function SupportiveBreakModal({
             אקח הפסקה קטנה ואחזור בזמן נוח יותר
           </button>
 
+          {!hideEasier && (
           <button
             type="button"
             onClick={onSwitchToVeryEasy}
@@ -248,6 +256,7 @@ export function SupportiveBreakModal({
           >
             עבור לרמת ״מילים קלות מאוד״
           </button>
+          )}
 
           <button
             type="button"

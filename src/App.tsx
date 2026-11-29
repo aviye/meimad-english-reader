@@ -21,9 +21,9 @@ function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
 import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
-import { pickBeginnerExercise, beginnerIdPrefix } from './data/beginner';
+import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolSize } from './data/beginner';
 import { BeginnerPane } from './components/BeginnerPane';
-import { ModeTabs, ModeLevelUpBanner } from './components/ModeTabs';
+import { ModeTabs } from './components/ModeTabs';
 import {
   AnswerOutcome,
   CompletionOutcome,
@@ -49,7 +49,6 @@ import {
   newMistakeFields,
   nextLevel,
   shouldSuggestLevelUp,
-  modeLevelUpSuggestion,
   trackAnswer,
 } from './utils/progress';
 import {
@@ -1151,7 +1150,11 @@ export default function App() {
     [stopAudio]
   );
 
-  const modeSuggestion = exam ? null : modeLevelUpSuggestion(persisted);
+  const isBeginner = persisted.settings.mode !== 'STORIES';
+  const beginnerPrefix = beginnerIdPrefix(persisted.settings.mode);
+  const beginnerSeen = beginnerPrefix
+    ? persisted.seenCompletionIds.filter((id) => id.startsWith(beginnerPrefix)).length
+    : 0;
 
   const handleSelectMode = useCallback(
     (m: PracticeMode) => {
@@ -1162,19 +1165,6 @@ export default function App() {
     },
     [persisted.settings.mode, stopAudio, advanceToNext]
   );
-
-  const handleDismissModeSuggestion = useCallback(() => {
-    setPersisted((prev) => {
-      const cur = prev.modeProgress[prev.settings.mode];
-      return {
-        ...prev,
-        modeProgress: {
-          ...prev.modeProgress,
-          [prev.settings.mode]: { ...cur, dismissedAtTotal: cur.total },
-        },
-      };
-    });
-  }, []);
 
   const handleConfirmReset = useCallback(() => {
     stopAudio();
@@ -1341,6 +1331,7 @@ export default function App() {
               stats={persisted.stats}
               seenCount={seenInActivePool}
               totalStoriesCount={activePoolStories.length}
+              hideStoryCount={isBeginner}
               timerSeconds={activeTimerSeconds}
               remainingSeconds={exam ? examRemaining : remainingSeconds}
               isReviewMode={isReviewMode}
@@ -1366,7 +1357,7 @@ export default function App() {
               <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
             </button>
 
-            {!exam && (
+            {!exam && !isBeginner && (
 <button
               type="button"
               data-tour="mistakes"
@@ -1413,7 +1404,7 @@ export default function App() {
           completions={exam.completions}
           onFinish={() => setExamFinishOpen(true)}
         />
-      ) : (
+      ) : isBeginner ? null : (
         <DailyGoalBar
           goal={persisted.settings.dailyGoal}
           answeredToday={
@@ -1431,13 +1422,6 @@ export default function App() {
             progress={persisted.modeProgress}
             onSelect={handleSelectMode}
           />
-          {modeSuggestion && (
-            <ModeLevelUpBanner
-              nextMode={modeSuggestion}
-              onSwitch={() => handleSelectMode(modeSuggestion)}
-              onDismiss={handleDismissModeSuggestion}
-            />
-          )}
         </div>
       )}
 
@@ -1581,6 +1565,15 @@ export default function App() {
         totalStoriesCount={activePoolStories.length}
         completionsSeen={completionsSeen}
         completionsTotal={completionsPool.length}
+        beginner={
+          isBeginner
+            ? {
+                labelHe: persisted.settings.mode === 'WORDS' ? 'מילים שתרגלת' : 'משפטים שתרגלת',
+                seen: beginnerSeen,
+                total: beginnerPoolSize(persisted.settings.mode),
+              }
+            : undefined
+        }
         progress={{
           dayStreak: activeDayStreak(persisted.daily, Date.now()),
           bestDayStreak: persisted.daily.bestDayStreak,
@@ -1601,11 +1594,13 @@ export default function App() {
       />
 
       <StreakCelebrationModal
+        beginner={isBeginner}
         streakCount={celebratingStreak}
         onContinue={() => setCelebratingStreak(null)}
       />
 
       <SupportiveBreakModal
+        hideEasier={isBeginner}
         isOpen={supportiveBreakOpen}
         onTakeBreak={() => {
           setSupportiveBreakOpen(false);

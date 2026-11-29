@@ -32,20 +32,6 @@ export function nextMode(mode: PracticeMode): PracticeMode | null {
   return i >= 0 && i < MODE_ORDER.length - 1 ? MODE_ORDER[i + 1] : null;
 }
 
-/**
- * The mode to suggest moving to, or null. Shown when the current mode is
- * mastered, and not again until 10 more answers after a dismissal.
- */
-export function modeLevelUpSuggestion(state: PersistedState): PracticeMode | null {
-  const mode = state.settings.mode;
-  const next = nextMode(mode);
-  if (!next) return null;
-  const p = state.modeProgress[mode];
-  if (!isModeReady(p)) return null;
-  if (p.dismissedAtTotal !== null && p.total - p.dismissedAtTotal < MODE_READY_MIN_ANSWERS) return null;
-  return next;
-}
-
 const LEVEL_ORDER: StoryLevel[] = ['STARTER', 'BASIC', 'INTERMEDIATE', 'ADVANCED'];
 
 export function localDateKey(ms: number): string {
