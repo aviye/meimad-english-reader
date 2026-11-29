@@ -58,6 +58,27 @@ export function SettingsModal({
         <div className="mt-5 space-y-6">
           {/* Difficulty level filter */}
           <div>
+            <label
+              htmlFor="settings-name"
+              className="text-sm font-bold text-stone-800 dark:text-slate-200"
+            >
+              השם שלי
+            </label>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              מופיע בברכה בכניסה לאפליקציה
+            </p>
+            <input
+              id="settings-name"
+              type="text"
+              value={settings.userName ?? ''}
+              maxLength={30}
+              onChange={(e) => onUpdateSettings({ userName: e.target.value })}
+              placeholder="השם שלך"
+              className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50"
+            />
+          </div>
+
+          <div>
             <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
               רמת קושי של הסיפורים
             </p>

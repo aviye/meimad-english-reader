@@ -84,6 +84,8 @@ export interface UserSettings {
   dailyGoal: number;
   /** What the normal rotation serves (exam mode always mixes both). */
   contentType: ContentType;
+  /** Name for the greeting. null = not asked yet, empty = skipped. */
+  userName: string | null;
 }
 
 export type ContentType = 'MIXED' | 'STORIES' | 'COMPLETIONS';
