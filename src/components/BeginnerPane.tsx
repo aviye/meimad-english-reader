@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Volume2 } from 'lucide-react';
 import { CompletionOutcome, PresentedCompletion } from '../types/story';
 
 interface BeginnerPaneProps {
@@ -88,7 +87,6 @@ export function BeginnerPane({
           aria-label="השמע שוב"
           className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
         >
-          <Volume2 className="h-6 w-6" />
           <span>השמע</span>
         </button>
         {!isWord && (
@@ -138,12 +136,7 @@ export function BeginnerPane({
               : 'border-rose-300 bg-rose-50/90 text-rose-950 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-100'
           }`}
         >
-          <div className="flex items-start gap-2.5">
-            {outcome.status === 'correct' ? (
-              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700 dark:text-emerald-400" />
-            ) : (
-              <AlertCircle className="mt-0.5 h-6 w-6 shrink-0 text-rose-700 dark:text-rose-400" />
-            )}
+          <div>
             <div className="space-y-1.5 text-base">
               <p className="font-bold">
                 {outcome.status === 'correct'
@@ -167,7 +160,6 @@ export function BeginnerPane({
             className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 px-5 py-3 text-base font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             <span>המשך</span>
-            <ArrowLeft className="h-5 w-5" />
           </button>
         </div>
       )}
