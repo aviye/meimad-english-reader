@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   ArrowLeft,
@@ -13,9 +14,14 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { ALL_STORIES } from './data/stories';
+import { SENTENCE_COMPLETIONS } from './data/completions';
 import { useStoryAudio } from './hooks/useStoryAudio';
 import {
   AnswerOutcome,
+  CompletionOutcome,
+  EXAM_DURATION_SECONDS,
+  ExamResult,
+  PresentedCompletion,
   LevelFilter,
   MistakeRecord,
   PresentedStory,
@@ -23,8 +29,25 @@ import {
   StoryQuestionResult,
   UserSettings,
 } from './types/story';
-import { preparePresentedStory } from './utils/shuffle';
+import { prepareCompletion, preparePresentedStory } from './utils/shuffle';
 import { playFeedbackSound } from './utils/soundFeedback';
+import {
+  activeDayStreak,
+  advanceMistakes,
+  isDue,
+  localDateKey,
+  newMistakeFields,
+  nextLevel,
+  shouldSuggestLevelUp,
+  trackAnswer,
+} from './utils/progress';
+import {
+  DailyGoalBar,
+  ExamBanner,
+  ExamIntroModal,
+  ExamResultsModal,
+  LevelUpModal,
+} from './components/ProgressWidgets';
 import {
   DEFAULT_PERSISTED_STATE,
   loadPersistedState,
@@ -39,6 +62,7 @@ import {
 } from './components/StatsAndTimerBar';
 import { PassagePane } from './components/PassagePane';
 import { QuestionPane } from './components/QuestionPane';
+import { CompletionPane } from './components/CompletionPane';
 import {
   CycleCompletedModal,
   MistakesReviewModal,
@@ -46,17 +70,49 @@ import {
   SettingsModal,
 } from './components/ModalsAndSheets';
 import { ConfettiBurst } from './components/ConfettiBurst';
+import { CoachMarkTour } from './components/CoachMarkTour';
 import {
   StorySummaryModal,
   StreakCelebrationModal,
   SupportiveBreakModal,
-  TutorialModal,
 } from './components/GameplayModals';
 
 function getStoriesByLevel(stories: Story[], levelFilter: LevelFilter): Story[] {
   if (levelFilter === 'ALL') return stories;
   const filtered = stories.filter((s) => s.level === levelFilter);
   return filtered.length > 0 ? filtered : stories;
+}
+
+/** Chance that the next item after a finished story is a sentence-completion exercise. */
+const EXERCISE_CHANCE = 0.5;
+/** Never serve more than this many exercises in a row. */
+const MAX_EXERCISES_IN_ROW = 2;
+
+interface ExamState {
+  startedAt: number;
+  endsAt: number;
+  level: LevelFilter;
+  stories: number;
+  questions: number;
+  correct: number;
+}
+
+function pickRandomCompletion(
+  seenIds: string[],
+  levelFilter: LevelFilter,
+  fallbackLevel: LevelFilter
+) {
+  const level = levelFilter === 'ALL' ? fallbackLevel : levelFilter;
+  const pool = SENTENCE_COMPLETIONS.filter(
+    (c) => level === 'ALL' || c.level === level
+  );
+  if (pool.length === 0) return { item: null, resetSeen: false };
+  const seen = new Set(seenIds);
+  let candidates = pool.filter((c) => !seen.has(c.id));
+  const resetSeen = candidates.length === 0;
+  if (resetSeen) candidates = pool;
+  const item = candidates[Math.floor(Math.random() * candidates.length)];
+  return { item, resetSeen };
 }
 
 function pickRandomStory(
@@ -105,6 +161,12 @@ export default function App() {
     return preparePresentedStory(story ?? ALL_STORIES[0]);
   });
 
+  const [currentExercise, setCurrentExercise] = useState<PresentedCompletion | null>(null);
+  const [exerciseOutcome, setExerciseOutcome] = useState<CompletionOutcome>({
+    status: 'unanswered',
+  });
+  const exercisesInRowRef = useRef(0);
+
   const [questionIndex, setQuestionIndex] = useState(0);
   const [outcome, setOutcome] = useState<AnswerOutcome>({ status: 'unanswered' });
   const [storyResults, setStoryResults] = useState<StoryQuestionResult[]>([]);
@@ -132,6 +194,17 @@ export default function App() {
   const [mistakesOpen, setMistakesOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [cycleModalOpen, setCycleModalOpen] = useState(false);
+
+  // Exam mode ("סימולציית מבחן")
+  const [exam, setExam] = useState<ExamState | null>(null);
+  const persistedRef = useRef<PersistedState>(persisted);
+  persistedRef.current = persisted;
+  const examRef = useRef<ExamState | null>(null);
+  examRef.current = exam;
+  const [examRemaining, setExamRemaining] = useState(EXAM_DURATION_SECONDS);
+  const [examIntroOpen, setExamIntroOpen] = useState(false);
+  const [examResult, setExamResult] = useState<ExamResult | null>(null);
+  const [examPrevious, setExamPrevious] = useState<ExamResult | null>(null);
 
   // Persist state to localStorage whenever it changes
   useEffect(() => {
@@ -168,6 +241,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [confettiActive]);
 
+
   const {
     audioState,
     togglePlayPause,
@@ -180,6 +254,13 @@ export default function App() {
     currentStory.questions[questionIndex] ?? currentStory.questions[0];
   const isLastQuestion = questionIndex >= currentStory.questions.length - 1;
 
+  const levelUpTarget =
+exam ? null : shouldSuggestLevelUp(persisted);
+
+  const dueMistakesCount = persisted.mistakes.filter((m) =>
+    isDue(m, Date.now())
+  ).length;
+
   const isAnyModalOpen =
     isTimerPaused ||
     tutorialOpen ||
@@ -191,7 +272,10 @@ export default function App() {
     settingsOpen ||
     mistakesOpen ||
     resetConfirmOpen ||
-    cycleModalOpen;
+    cycleModalOpen ||
+    examIntroOpen ||
+    examResult !== null ||
+    levelUpTarget !== null;
 
   const recordQuestionResult = useCallback(
     (result: StoryQuestionResult) => {
@@ -206,7 +290,9 @@ export default function App() {
   // Countdown timer loop
   useEffect(() => {
     if (
+      exam ||
       isReviewMode ||
+      currentExercise ||
       persisted.settings.timerSeconds === 0 ||
       outcome.status !== 'unanswered' ||
       isAnyModalOpen
@@ -230,6 +316,54 @@ export default function App() {
         pointsEarned: 0,
       });
       playFeedbackSound(false, persisted.settings.soundAndHapticsEnabled);
+
+      // Setting "ignore": show the answer but leave stats, streak, mistakes
+      // list and the supportive-break counter untouched.
+      if (persisted.settings.timeoutBehavior === 'ignore') {
+        return;
+      }
+
+      // Setting "mistake" (default): a timeout counts as an answered
+      // question: update the stats and save the question to the mistakes
+      // list, exactly like a wrong answer.
+      const timeoutMistake: MistakeRecord = {
+        storyId: currentStory.id,
+        storyTitleHe: currentStory.titleHe,
+        questionId: currentQuestion.id,
+        promptEn: currentQuestion.promptEn,
+        wrongOptionText: '',
+        correctOptionText:
+          currentQuestion.options[currentQuestion.correctIndex] ?? '',
+        explanationHe: currentQuestion.explanationHe,
+        timestamp: Date.now(),
+        ...newMistakeFields(Date.now()),
+      };
+      setPersisted((prev) => trackAnswer({
+        ...prev,
+        stats: {
+          ...prev.stats,
+          totalAnswered: prev.stats.totalAnswered + 1,
+          currentStreak: 0,
+        },
+        mistakes: [
+          timeoutMistake,
+          ...prev.mistakes.filter(
+            (m) =>
+              !(
+                m.storyId === currentStory.id &&
+                m.questionId === currentQuestion.id
+              )
+          ),
+        ],
+      }, false));
+
+      setConsecutiveErrors((prev) => {
+        const next = prev + 1;
+        if (!isReviewMode && next >= 3 && next % 3 === 0) {
+          setSupportiveBreakOpen(true);
+        }
+        return next;
+      });
       return;
     }
 
@@ -239,13 +373,18 @@ export default function App() {
 
     return () => window.clearInterval(timerId);
   }, [
+    exam,
     isReviewMode,
+    currentExercise,
     persisted.settings.timerSeconds,
     persisted.settings.soundAndHapticsEnabled,
+    persisted.settings.timeoutBehavior,
     outcome.status,
     remainingSeconds,
     isAnyModalOpen,
     currentQuestion,
+    currentStory.id,
+    currentStory.titleHe,
     recordQuestionResult,
   ]);
 
@@ -284,6 +423,8 @@ export default function App() {
         return;
       }
 
+      setCurrentExercise(null);
+      exercisesInRowRef.current = 0;
       setIsReviewMode(false);
       setIsRestingView(false);
       setIsTimerPaused(false);
@@ -305,12 +446,115 @@ export default function App() {
     ]
   );
 
+  // After a finished story (or exercise): sometimes serve a sentence-completion
+  // exercise instead of the next story.
+  const advanceToNext = useCallback(() => {
+    const wantExercise =
+      exercisesInRowRef.current < MAX_EXERCISES_IN_ROW &&
+      Math.random() < EXERCISE_CHANCE;
+    if (wantExercise) {
+      const { item, resetSeen } = pickRandomCompletion(
+        persisted.seenCompletionIds,
+        persisted.settings.selectedLevel,
+        currentExercise?.level ?? currentStory.level
+      );
+      if (item) {
+        stopAudio();
+        if (resetSeen) {
+          setPersisted((prev) => ({ ...prev, seenCompletionIds: [] }));
+        }
+        exercisesInRowRef.current += 1;
+        setIsReviewMode(false);
+        setIsRestingView(false);
+        setIsTimerPaused(false);
+        setSummaryOpen(false);
+        setCurrentExercise(prepareCompletion(item));
+        setExerciseOutcome({ status: 'unanswered' });
+        setStoryChangedNotice(true);
+        return;
+      }
+    }
+    loadNextRandomStory();
+  }, [
+    persisted.seenCompletionIds,
+    persisted.settings.selectedLevel,
+    currentExercise,
+    currentStory.level,
+    stopAudio,
+    loadNextRandomStory,
+  ]);
+
+  const handleSelectCompletion = useCallback(
+    (selectedIdx: number) => {
+      if (!currentExercise || exerciseOutcome.status !== 'unanswered') return;
+      const isCorrect = selectedIdx === currentExercise.correctIndex;
+      playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
+      const exerciseId = currentExercise.id;
+      setExam((e) =>
+        e ? { ...e, questions: e.questions + 1, correct: e.correct + (isCorrect ? 1 : 0) } : e
+      );
+
+      if (isCorrect) {
+        const bonus = Math.min(10, persisted.stats.currentStreak * 2);
+        const pointsEarned = 10 + bonus;
+        const nextStreak = persisted.stats.currentStreak + 1;
+        setConsecutiveErrors(0);
+        setExerciseOutcome({ status: 'correct', selectedIndex: selectedIdx, pointsEarned });
+        setPersisted((prev) => trackAnswer({
+          ...prev,
+          stats: {
+            score: prev.stats.score + pointsEarned,
+            totalAnswered: prev.stats.totalAnswered + 1,
+            correctAnswered: prev.stats.correctAnswered + 1,
+            currentStreak: nextStreak,
+            bestStreak: Math.max(prev.stats.bestStreak, nextStreak),
+          },
+          seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+            ? prev.seenCompletionIds
+            : [...prev.seenCompletionIds, exerciseId],
+        }, true));
+        if (nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
+          setConfettiActive(true);
+          setCelebratingStreak(nextStreak);
+        }
+      } else {
+        setExerciseOutcome({ status: 'incorrect', selectedIndex: selectedIdx });
+        setPersisted((prev) => trackAnswer({
+          ...prev,
+          stats: {
+            ...prev.stats,
+            totalAnswered: prev.stats.totalAnswered + 1,
+            currentStreak: 0,
+          },
+          seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+            ? prev.seenCompletionIds
+            : [...prev.seenCompletionIds, exerciseId],
+        }, false));
+        const nextErrCount = consecutiveErrors + 1;
+        setConsecutiveErrors(nextErrCount);
+        if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
+          setSupportiveBreakOpen(true);
+        }
+      }
+    },
+    [
+      currentExercise,
+      exerciseOutcome.status,
+      persisted.settings.soundAndHapticsEnabled,
+      persisted.stats.currentStreak,
+      consecutiveErrors,
+    ]
+  );
+
   const handleSelectOption = useCallback(
     (selectedIdx: number) => {
       if (outcome.status !== 'unanswered') return;
 
       const isCorrect = selectedIdx === currentQuestion.correctIndex;
       playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
+      setExam((e) =>
+        e ? { ...e, questions: e.questions + 1, correct: e.correct + (isCorrect ? 1 : 0) } : e
+      );
 
       if (!isReviewMode) {
         markStorySeen(currentStory.id);
@@ -339,7 +583,7 @@ export default function App() {
           });
         }
 
-        setPersisted((prev) => ({
+        setPersisted((prev) => trackAnswer({
           ...prev,
           stats: {
             score: prev.stats.score + pointsEarned,
@@ -348,14 +592,13 @@ export default function App() {
             currentStreak: nextStreak,
             bestStreak: Math.max(prev.stats.bestStreak, nextStreak),
           },
-          mistakes: prev.mistakes.filter(
-            (m) =>
-              !(
-                m.storyId === currentStory.id &&
-                m.questionId === currentQuestion.id
-              )
+          mistakes: advanceMistakes(
+            prev.mistakes,
+            currentStory.id,
+            currentQuestion.id,
+            Date.now()
           ),
-        }));
+        }, true));
 
         if (!isReviewMode && nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
           setConfettiActive(true);
@@ -391,6 +634,7 @@ export default function App() {
             currentQuestion.options[currentQuestion.correctIndex] ?? '',
           explanationHe: currentQuestion.explanationHe,
           timestamp: Date.now(),
+          ...newMistakeFields(Date.now()),
         };
 
         setPersisted((prev) => {
@@ -401,7 +645,7 @@ export default function App() {
                 m.questionId === currentQuestion.id
               )
           );
-          return {
+          return trackAnswer({
             ...prev,
             stats: {
               ...prev.stats,
@@ -409,7 +653,7 @@ export default function App() {
               currentStreak: 0,
             },
             mistakes: [mistakeEntry, ...filtered],
-          };
+          }, false);
         });
 
         const nextErrCount = consecutiveErrors + 1;
@@ -439,19 +683,38 @@ export default function App() {
       return;
     }
 
-    if (!isLastQuestion) {
-      setQuestionIndex((prev) => prev + 1);
-      setOutcome({ status: 'unanswered' });
-    } else {
+    const openStorySummary = () => {
       if (!persisted.seenStoryIds.includes(currentStory.id)) {
         markStorySeen(currentStory.id);
       }
+      if (!summaryOpen) {
+        setExam((e) => (e ? { ...e, stories: e.stories + 1 } : e));
+      }
       setSummaryOpen(true);
+    };
+
+    // The story timer is shared by all questions: once it hits zero, every
+    // remaining question would instantly time out. Jump straight to the
+    // summary instead of failing the rest of the questions one by one.
+    const storyTimeExpired =
+      persisted.settings.timerSeconds > 0 &&
+      remainingSeconds <= 0 &&
+      outcome.status === 'timed_out';
+
+    if (!isLastQuestion && !storyTimeExpired) {
+      setQuestionIndex((prev) => prev + 1);
+      setOutcome({ status: 'unanswered' });
+    } else {
+      openStorySummary();
     }
   }, [
+    summaryOpen,
     isReviewMode,
     isLastQuestion,
     persisted.seenStoryIds,
+    persisted.settings.timerSeconds,
+    remainingSeconds,
+    outcome.status,
     currentStory.id,
     markStorySeen,
   ]);
@@ -482,11 +745,173 @@ export default function App() {
     ]
   );
 
+  const openExamIntro = useCallback(() => {
+    setSettingsOpen(false);
+    setExamIntroOpen(true);
+  }, []);
+
+  const startExam = useCallback(() => {
+    const now = Date.now();
+    setExamIntroOpen(false);
+    setSettingsOpen(false);
+    setStatsOpen(false);
+    setMistakesOpen(false);
+    setExamRemaining(EXAM_DURATION_SECONDS);
+    setExam({
+      startedAt: now,
+      endsAt: now + EXAM_DURATION_SECONDS * 1000,
+      level: persisted.settings.selectedLevel,
+      stories: 0,
+      questions: 0,
+      correct: 0,
+    });
+    loadNextRandomStory();
+  }, [persisted.settings.selectedLevel, loadNextRandomStory]);
+
+  const finishExam = useCallback(() => {
+    const e = examRef.current;
+    if (!e) return;
+    examRef.current = null;
+    stopAudio();
+    const now = Date.now();
+    const result: ExamResult = {
+      id: now,
+      endedAt: new Date(now).toISOString(),
+      level: e.level,
+      durationSec: Math.min(
+        EXAM_DURATION_SECONDS,
+        Math.max(1, Math.round((now - e.startedAt) / 1000))
+      ),
+      storiesCompleted: e.stories,
+      questionsAnswered: e.questions,
+      correctAnswers: e.correct,
+    };
+    setExamPrevious(persistedRef.current.examResults.at(-1) ?? null);
+    setPersisted((prev) => ({
+      ...prev,
+      examResults: [...prev.examResults, result].slice(-30),
+    }));
+    setExam(null);
+    setSummaryOpen(false);
+    setCelebratingStreak(null);
+    setConfettiActive(false);
+    setSupportiveBreakOpen(false);
+    setExamResult(result);
+  }, [stopAudio]);
+
+  const closeExamResult = useCallback(() => {
+    setExamResult(null);
+    loadNextRandomStory();
+  }, [loadNextRandomStory]);
+
+  // Exam countdown (wall-clock based, so it cannot drift or be paused)
+  useEffect(() => {
+    if (!exam) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((exam.endsAt - Date.now()) / 1000));
+      setExamRemaining(left);
+      if (left <= 0) finishExam();
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [exam?.endsAt, finishExam]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleLevelUpAccept = useCallback(
+    (target: LevelFilter) => {
+      setPersisted((prev) => ({ ...prev, levelProgress: { level: target, results: [] } }));
+      handleUpdateSettings({ selectedLevel: target });
+    },
+    [handleUpdateSettings]
+  );
+
+  const handleLevelUpDismiss = useCallback(() => {
+    setPersisted((prev) => ({
+      ...prev,
+      levelProgress: { level: prev.settings.selectedLevel, results: [] },
+    }));
+  }, []);
+
   const handleCloseTutorial = useCallback(() => {
     setTutorialOpen(false);
     setPersisted((prev) =>
       prev.hasCompletedTutorial ? prev : { ...prev, hasCompletedTutorial: true }
     );
+  }, []);
+
+  // Android hardware back button: close the top-most open layer instead of
+  // killing the app. Only exits when nothing is open. The listener is
+  // registered once and reads the latest state through a ref, so state
+  // changes never stack duplicate listeners.
+  const backButtonStateRef = useRef({
+    resetConfirmOpen,
+    settingsOpen,
+    mistakesOpen,
+    statsOpen,
+    summaryOpen,
+    tutorialOpen,
+    celebratingStreak,
+    supportiveBreakOpen,
+    cycleModalOpen,
+    isTimerPaused,
+    isRestingView,
+    handleCloseTutorial,
+    examIntroOpen,
+  });
+  backButtonStateRef.current = {
+    resetConfirmOpen,
+    settingsOpen,
+    mistakesOpen,
+    statsOpen,
+    summaryOpen,
+    tutorialOpen,
+    celebratingStreak,
+    supportiveBreakOpen,
+    cycleModalOpen,
+    isTimerPaused,
+    isRestingView,
+    handleCloseTutorial,
+    examIntroOpen,
+  };
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const listener = CapacitorApp.addListener('backButton', () => {
+      const s = backButtonStateRef.current;
+      if (s.resetConfirmOpen) {
+        setResetConfirmOpen(false);
+      } else if (s.settingsOpen) {
+        setSettingsOpen(false);
+      } else if (s.examIntroOpen) {
+        setExamIntroOpen(false);
+      } else if (s.mistakesOpen) {
+        setMistakesOpen(false);
+      } else if (s.statsOpen) {
+        setStatsOpen(false);
+      } else if (s.summaryOpen) {
+        setSummaryOpen(false);
+      } else if (s.tutorialOpen) {
+        s.handleCloseTutorial();
+      } else if (s.celebratingStreak !== null) {
+        setCelebratingStreak(null);
+      } else if (s.supportiveBreakOpen) {
+        setSupportiveBreakOpen(false);
+        setConsecutiveErrors(0);
+      } else if (s.cycleModalOpen) {
+        setCycleModalOpen(false);
+      } else if (s.isTimerPaused) {
+        setIsTimerPaused(false);
+      } else if (s.isRestingView) {
+        setIsRestingView(false);
+      } else {
+        CapacitorApp.exitApp();
+      }
+    });
+
+    return () => {
+      listener.then((l) => l.remove()).catch(() => {});
+    };
   }, []);
 
   const handlePracticeMistake = useCallback(
@@ -499,6 +924,7 @@ export default function App() {
         (q) => q.id === mistake.questionId
       );
       stopAudio();
+      setCurrentExercise(null);
       setIsReviewMode(true);
       setIsRestingView(false);
       setIsTimerPaused(false);
@@ -518,7 +944,11 @@ export default function App() {
       settings: persisted.settings,
       hasCompletedTutorial: true,
     };
+    setExam(null);
+    setExamResult(null);
     setPersisted(freshState);
+    setCurrentExercise(null);
+    exercisesInRowRef.current = 0;
     setResetConfirmOpen(false);
     setIsReviewMode(false);
     setIsRestingView(false);
@@ -622,11 +1052,12 @@ export default function App() {
               stats={persisted.stats}
               seenCount={seenInActivePool}
               totalStoriesCount={activePoolStories.length}
-              timerSeconds={persisted.settings.timerSeconds}
-              remainingSeconds={remainingSeconds}
-              isReviewMode={isReviewMode}
+              timerSeconds={exam ? EXAM_DURATION_SECONDS : persisted.settings.timerSeconds}
+              remainingSeconds={exam ? examRemaining : remainingSeconds}
+              isReviewMode={isReviewMode || (currentExercise !== null && !exam)}
               isPaused={isTimerPaused}
               onTogglePause={() => {
+                if (exam) return;
                 if (!isTimerPaused) {
                   stopAudio();
                 }
@@ -637,6 +1068,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="help"
               onClick={() => setTutorialOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               aria-label="מדריך שימוש"
@@ -647,21 +1079,23 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="mistakes"
               onClick={() => setMistakesOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 hover:text-teal-800 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-teal-300"
               title="שאלות לחזרה"
             >
               <BookmarkCheck className="h-4 w-4 text-teal-700 dark:text-teal-400" />
               <span className="hidden md:inline">חזרה</span>
-              {persisted.mistakes.length > 0 && (
+              {dueMistakesCount > 0 && (
                 <span className="font-num font-bold text-amber-700 dark:text-amber-400">
-                  ({persisted.mistakes.length})
+                  ({dueMistakesCount})
                 </span>
               )}
             </button>
 
             <button
               type="button"
+              data-tour="settings"
               onClick={() => setSettingsOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               aria-label="הגדרות"
@@ -673,6 +1107,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="reset"
               onClick={() => setResetConfirmOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:border-rose-300 hover:bg-rose-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
               aria-label="איפוס"
@@ -684,11 +1119,29 @@ export default function App() {
         </div>
 
         <HeaderProgressLine
-          timerSeconds={persisted.settings.timerSeconds}
-          remainingSeconds={remainingSeconds}
-          isReviewMode={isReviewMode}
+          timerSeconds={exam ? EXAM_DURATION_SECONDS : persisted.settings.timerSeconds}
+          remainingSeconds={exam ? examRemaining : remainingSeconds}
+          isReviewMode={isReviewMode || (currentExercise !== null && !exam)}
         />
       </header>
+
+      {exam ? (
+        <ExamBanner
+          remainingSeconds={examRemaining}
+          stories={exam.stories}
+          questions={exam.questions}
+          onFinish={finishExam}
+        />
+      ) : (
+        <DailyGoalBar
+          goal={persisted.settings.dailyGoal}
+          answeredToday={
+            persisted.daily.date === localDateKey(Date.now()) ? persisted.daily.answered : 0
+          }
+          dayStreak={activeDayStreak(persisted.daily, Date.now())}
+          onStartExam={openExamIntro}
+        />
+      )}
 
       {/* Main Responsive Workspace — clean and spacious */}
       <main
@@ -732,6 +1185,14 @@ export default function App() {
               </button>
             </div>
           </section>
+        ) : currentExercise ? (
+          <CompletionPane
+            exercise={currentExercise}
+            outcome={exerciseOutcome}
+            fontScale={persisted.settings.fontScale}
+            onSelectOption={handleSelectCompletion}
+            onContinue={advanceToNext}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
             {/* Passage + Inline Speaker TTS + Word Bank + Distinct Story Switcher */}
@@ -774,7 +1235,7 @@ export default function App() {
       </main>
 
       {/* Thumb-friendly Mobile Sticky Action Bar — only for advancing questions once answered */}
-      {!isRestingView && isAnswered && (
+      {!isRestingView && !currentExercise && isAnswered && (
         <div
           className={`safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md transition-[filter] duration-200 lg:hidden dark:border-slate-800 dark:bg-slate-900/95 ${
             isTimerPaused ? 'blur-md pointer-events-none select-none' : ''
@@ -800,13 +1261,21 @@ export default function App() {
       )}
 
       {/* Modals */}
-      <TutorialModal isOpen={tutorialOpen} onClose={handleCloseTutorial} />
+      <CoachMarkTour isOpen={tutorialOpen} onClose={handleCloseTutorial} />
 
       <StatsOverviewModal
         isOpen={statsOpen}
         stats={persisted.stats}
         seenCount={seenInActivePool}
         totalStoriesCount={activePoolStories.length}
+        progress={{
+          dayStreak: activeDayStreak(persisted.daily, Date.now()),
+          bestDayStreak: persisted.daily.bestDayStreak,
+          goal: persisted.settings.dailyGoal,
+          answeredToday:
+            persisted.daily.date === localDateKey(Date.now()) ? persisted.daily.answered : 0,
+          examResults: persisted.examResults,
+        }}
         onClose={() => setStatsOpen(false)}
       />
 
@@ -815,7 +1284,7 @@ export default function App() {
         storyTitleHe={currentStory.titleHe}
         storyLevel={currentStory.level}
         results={storyResults}
-        onStartNextStory={() => loadNextRandomStory()}
+        onStartNextStory={advanceToNext}
       />
 
       <StreakCelebrationModal
@@ -848,6 +1317,28 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={handleUpdateSettings}
         onOpenTutorial={() => setTutorialOpen(true)}
+        onStartExam={openExamIntro}
+      />
+
+      <ExamIntroModal
+        isOpen={examIntroOpen}
+        level={persisted.settings.selectedLevel}
+        onStart={startExam}
+        onCancel={() => setExamIntroOpen(false)}
+      />
+
+      <ExamResultsModal
+        result={examResult}
+        previous={examPrevious}
+        onClose={closeExamResult}
+      />
+
+      <LevelUpModal
+        isOpen={levelUpTarget !== null}
+        fromLevel={persisted.settings.selectedLevel}
+        toLevel={levelUpTarget}
+        onAccept={() => levelUpTarget && handleLevelUpAccept(levelUpTarget)}
+        onDismiss={handleLevelUpDismiss}
       />
 
       <MistakesReviewModal

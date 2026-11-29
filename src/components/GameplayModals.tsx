@@ -22,118 +22,6 @@ import {
   StoryQuestionResult,
 } from '../types/story';
 
-interface TutorialModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export function TutorialModal({ isOpen, onClose }: TutorialModalProps) {
-  if (!isOpen) return null;
-
-  const features = [
-    {
-      icon: BookOpen,
-      title: 'קריאה ברורה עם רמזים',
-      desc: 'כל משפט בסיפור מופיע בשורה נפרדת. אם טעית או נגמר הזמן, המשפט שמוכיח את התשובה מודגש אוטומטית עם הסבר בעברית.',
-    },
-    {
-      icon: Volume2,
-      title: 'הקראה והגיית מילים',
-      desc: 'לחץ על סמל הרמקול ליד כותרת הסיפור כדי לשמוע את הקטע באנגלית (הסמל הופך להשהיה ולהפעלה מחדש), או הקש על כל מילה בתוך "מילים שיעזרו".',
-    },
-    {
-      icon: SlidersHorizontal,
-      title: 'רמות קושי, טיימר ואתגרים',
-      desc: 'בכפתור ההגדרות תוכל לבחור רמה ("מילים קלות מאוד", "מילים קלות" או "רגיל"), להגדיר טיימר, ולהפעיל מצב אתגר (הסתרת מחסן מילים או כותרות בעברית).',
-    },
-    {
-      icon: BookmarkCheck,
-      title: 'שאלות לחזרה, דילוג ואיפוס',
-      desc: 'כפתור "חזרה" שומר שאלות שטעית בהן לתרגול נוסף, "סיפור אקראי" מחליף סיפור בכל רגע, ו"איפוס" מאפס את הניקוד וההיסטוריה.',
-    },
-  ];
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="ברוך הבא למימ״ד באנגלית"
-    >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-4 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white dark:bg-teal-600">
-              <HelpCircle className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-stone-900 dark:text-slate-50">
-                ברוך הבא למימ״ד באנגלית!
-              </h2>
-              <p className="text-xs text-stone-600 dark:text-slate-400">
-                מדריך קצר להכרת הכפתורים והכלים לפני שמתחילים
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-200/70 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800"
-            aria-label="סגור מדריך"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          {features.map((f) => {
-            const Icon = f.icon;
-            return (
-              <div
-                key={f.title}
-                className="flex items-start gap-3 rounded-xl border border-stone-200/90 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
-              >
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
-                  <Icon className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-slate-100">
-                    {f.title}
-                  </h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-stone-600 dark:text-slate-300">
-                    {f.desc}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-stone-100/80 px-3.5 py-2.5 text-xs text-stone-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
-          <span className="flex items-center gap-1.5">
-            <Shuffle className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
-            בסיום כל סיפור תוצג לך מסך סיכום לפני המעבר לסיפור חדש
-          </span>
-          <span className="flex items-center gap-1 text-stone-500 dark:text-slate-400">
-            <RotateCcw className="h-3 w-3" />
-            אפשר לפתוח מדריך זה שוב מההגדרות
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
-        >
-          <span>הבנתי, בוא נתחיל!</span>
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 interface StorySummaryModalProps {
   isOpen: boolean;
   storyTitleHe: string;
@@ -245,7 +133,7 @@ export function StorySummaryModal({
           onClick={onStartNextStory}
           className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
         >
-          <span>עבור לסיפור חדש</span>
+          <span>המשך</span>
           <ArrowLeft className="h-4 w-4" />
         </button>
       </div>

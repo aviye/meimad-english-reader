@@ -1,3 +1,4 @@
+import { ProgressHistory } from './ProgressWidgets';
 import { useRef, useState } from 'react';
 import {
   BookOpen,
@@ -15,7 +16,7 @@ import html2canvas from 'html2canvas';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { UserStats } from '../types/story';
+import { ExamResult, UserStats } from '../types/story';
 
 export function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -61,6 +62,7 @@ export function HeaderStatusStrip({
       {/* Compact Stats Trigger */}
       <button
         type="button"
+        data-tour="stats"
         onClick={onOpenStatsModal}
         className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 transition-colors hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         title="לחץ לצפייה בנתוני ההתקדמות"
@@ -90,6 +92,7 @@ export function HeaderStatusStrip({
       {!isReviewMode && (
         <button
           type="button"
+          data-tour="timer"
           onClick={onTogglePause}
           className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold font-num transition-colors cursor-pointer ${
             isPaused
@@ -156,6 +159,13 @@ interface StatsOverviewModalProps {
   stats: UserStats;
   seenCount: number;
   totalStoriesCount: number;
+  progress: {
+    dayStreak: number;
+    bestDayStreak: number;
+    goal: number;
+    answeredToday: number;
+    examResults: ExamResult[];
+  };
   onClose: () => void;
 }
 
@@ -164,6 +174,7 @@ export function StatsOverviewModal({
   stats,
   seenCount,
   totalStoriesCount,
+  progress,
   onClose,
 }: StatsOverviewModalProps) {
   const shareCardRef = useRef<HTMLDivElement>(null);
@@ -348,6 +359,8 @@ export function StatsOverviewModal({
             </p>
           </div>
         </div>
+
+        <ProgressHistory {...progress} />
 
         {/* Share Action Footer (excluded from share capture) */}
         <div className="mt-4 flex flex-col gap-2">

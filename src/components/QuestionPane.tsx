@@ -68,7 +68,7 @@ export function QuestionPane({
       </div>
 
       {/* Options */}
-      <div dir="ltr" lang="en" className="mt-4 space-y-2.5">
+      <div dir="ltr" lang="en" data-tour="options" className="mt-4 space-y-2.5">
         {question.options.map((optionText, idx) => {
           const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
           const isCorrectOption = idx === question.correctIndex;

@@ -74,7 +74,7 @@ export function PassagePane({
   const baseEnglishPx = Math.round(18 * fontScale);
 
   const renderTtsControls = () => (
-    <div className="flex shrink-0 items-center gap-1.5" title={audioState.statusMessageHe}>
+    <div data-tour="audio" className="flex shrink-0 items-center gap-1.5" title={audioState.statusMessageHe}>
       <button
         type="button"
         onClick={onTogglePlayPause}
@@ -230,7 +230,7 @@ export function PassagePane({
         </article>
 
         {/* Collapsible Word Bank ("מילים שיעזרו") */}
-        <div className="mt-4">
+        <div className="mt-4" data-tour="wordbank">
           {challengeMode ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/90 bg-stone-100/70 px-4 py-3 text-sm text-stone-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
               <span className="flex items-center gap-2 font-medium">
@@ -299,6 +299,7 @@ export function PassagePane({
       <div className="flex justify-start">
         <button
           type="button"
+          data-tour="skip"
           onClick={onSkipStory}
           className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-dashed border-stone-300 bg-transparent px-4 py-2 text-xs font-semibold text-stone-600 transition-colors hover:border-teal-600 hover:bg-white/70 hover:text-teal-800 cursor-pointer dark:border-slate-700 dark:text-slate-400 dark:hover:border-teal-500 dark:hover:bg-slate-900/70 dark:hover:text-teal-300"
         >

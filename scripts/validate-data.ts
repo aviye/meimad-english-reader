@@ -1,0 +1,95 @@
+// Validates all story data. Run with: npm run validate
+import { ALL_STORIES } from '../src/data/stories';
+import { SENTENCE_COMPLETIONS } from '../src/data/completions';
+import { LEVEL_LABELS_HE } from '../src/types/story';
+
+const errors: string[] = [];
+const warnings: string[] = [];
+const err = (m: string) => errors.push(m);
+
+const storyIds = new Set<string>();
+const questionIds = new Set<string>();
+let questionCount = 0;
+const stats: Record<string, { stories: number; words: number }> = {};
+
+for (const s of ALL_STORIES) {
+  const where = `story ${s.id}`;
+  if (storyIds.has(s.id)) err(`${where}: duplicate story id`);
+  storyIds.add(s.id);
+  if (!s.titleHe?.trim()) err(`${where}: empty titleHe`);
+  if (!s.instructionHe?.trim()) err(`${where}: empty instructionHe`);
+  if (!s.categoryHe?.trim()) err(`${where}: empty categoryHe`);
+  if (!(s.level in LEVEL_LABELS_HE)) err(`${where}: unknown level ${s.level}`);
+  if (!Array.isArray(s.sentences) || s.sentences.length === 0) err(`${where}: no sentences`);
+  if (s.sentences.some((x) => !x.trim())) err(`${where}: empty sentence`);
+  if (!s.wordBank?.length) err(`${where}: empty wordBank`);
+  for (const w of s.wordBank ?? []) {
+    if (!w.en?.trim() || !w.he?.trim()) err(`${where}: wordBank item with empty en/he`);
+  }
+  if (!s.questions?.length) err(`${where}: no questions`);
+
+  const st = (stats[s.level] ??= { stories: 0, words: 0 });
+  st.stories++;
+  st.words += s.sentences.join(' ').split(/\s+/).length;
+
+  for (const q of s.questions ?? []) {
+    questionCount++;
+    const qw = `${where} / ${q.id}`;
+    if (questionIds.has(q.id)) err(`${qw}: duplicate question id`);
+    questionIds.add(q.id);
+    if (!q.promptEn?.trim()) err(`${qw}: empty promptEn`);
+    if (!q.explanationHe?.trim()) err(`${qw}: empty explanationHe`);
+    if (!Array.isArray(q.options) || q.options.length < 2) err(`${qw}: needs at least 2 options`);
+    if (new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length)
+      err(`${qw}: duplicate options`);
+    if (q.options.some((o) => !o.trim())) err(`${qw}: empty option`);
+    if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length)
+      err(`${qw}: correctIndex out of range`);
+    if (!q.evidenceSentenceIndices?.length) err(`${qw}: no evidenceSentenceIndices`);
+    for (const i of q.evidenceSentenceIndices ?? []) {
+      if (!Number.isInteger(i) || i < 0 || i >= s.sentences.length)
+        err(`${qw}: evidence index ${i} out of range`);
+    }
+  }
+}
+
+console.log(`Stories: ${ALL_STORIES.length}, questions: ${questionCount}`);
+for (const [level, v] of Object.entries(stats)) {
+  console.log(`  ${level}: ${v.stories} stories, avg ${(v.words / v.stories).toFixed(1)} words`);
+}
+if (stats.STARTER && stats.BASIC && stats.STARTER.words / stats.STARTER.stories >= stats.BASIC.words / stats.BASIC.stories)
+  err('STARTER stories must be shorter than BASIC on average');
+
+// Sentence-completion exercises
+const completionIds = new Set<string>();
+const perLevel: Record<string, number> = {};
+for (const c of SENTENCE_COMPLETIONS) {
+  const w = `completion ${c.id}`;
+  if (completionIds.has(c.id)) err(`${w}: duplicate id`);
+  completionIds.add(c.id);
+  if (!(c.level in LEVEL_LABELS_HE)) err(`${w}: unknown level ${c.level}`);
+  perLevel[c.level] = (perLevel[c.level] ?? 0) + 1;
+  if (c.sentence.split('___').length !== 2) err(`${w}: sentence must contain exactly one ___ blank`);
+  if (!Array.isArray(c.options) || c.options.length < 3) err(`${w}: needs at least 3 options`);
+  if (new Set(c.options.map((o) => o.trim().toLowerCase())).size !== c.options.length)
+    err(`${w}: duplicate options`);
+  if (c.options.some((o) => !o.trim())) err(`${w}: empty option`);
+  if (!Number.isInteger(c.correctIndex) || c.correctIndex < 0 || c.correctIndex >= c.options.length)
+    err(`${w}: correctIndex out of range`);
+  if (!c.sentenceHe?.trim()) err(`${w}: empty sentenceHe`);
+  if (!c.explanationHe?.trim()) err(`${w}: empty explanationHe`);
+  if (!/[\u0590-\u05FF]/.test(c.explanationHe ?? '')) err(`${w}: explanationHe should be Hebrew`);
+}
+console.log(`Sentence completions: ${SENTENCE_COMPLETIONS.length}`);
+for (const [level, n] of Object.entries(perLevel)) console.log(`  ${level}: ${n}`);
+for (const level of Object.keys(LEVEL_LABELS_HE)) {
+  if (!perLevel[level]) err(`no sentence completions for level ${level}`);
+}
+
+for (const w of warnings) console.warn('WARN', w);
+if (errors.length) {
+  for (const e of errors) console.error('ERROR', e);
+  console.error(`\nValidation FAILED: ${errors.length} error(s)`);
+  process.exit(1);
+}
+console.log('Validation passed.');

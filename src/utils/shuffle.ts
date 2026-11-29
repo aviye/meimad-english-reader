@@ -1,4 +1,11 @@
-import { ComprehensionQuestion, PresentedQuestion, PresentedStory, Story } from '../types/story';
+import {
+  ComprehensionQuestion,
+  PresentedCompletion,
+  PresentedQuestion,
+  PresentedStory,
+  SentenceCompletion,
+  Story,
+} from '../types/story';
 
 /**
  * Shuffles question options using Fisher-Yates so repeated stories
@@ -26,5 +33,18 @@ export function preparePresentedStory(story: Story): PresentedStory {
   return {
     ...story,
     questions: story.questions.map(shuffleQuestionOptions),
+  };
+}
+
+export function prepareCompletion(item: SentenceCompletion): PresentedCompletion {
+  const indices = item.options.map((_, idx) => idx);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return {
+    ...item,
+    options: indices.map((i) => item.options[i]),
+    correctIndex: indices.indexOf(item.correctIndex),
   };
 }
