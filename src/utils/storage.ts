@@ -1,4 +1,11 @@
-import { MistakeRecord, UserSettings, UserStats } from '../types/story';
+import {
+  DailyProgress,
+  ExamResult,
+  LevelProgress,
+  MistakeRecord,
+  UserSettings,
+  UserStats,
+} from '../types/story';
 
 const STORAGE_KEY = 'meimad_english_reader_state_v1';
 
@@ -8,6 +15,9 @@ export interface PersistedState {
   seenStoryIds: string[];
   seenCompletionIds: string[];
   mistakes: MistakeRecord[];
+  daily: DailyProgress;
+  levelProgress: LevelProgress;
+  examResults: ExamResult[];
   hasCompletedTutorial: boolean;
 }
 
@@ -29,6 +39,15 @@ export const DEFAULT_SETTINGS: UserSettings = {
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',
   timeoutBehavior: 'mistake',
+  dailyGoal: 10,
+};
+
+export const DEFAULT_DAILY: DailyProgress = {
+  date: '',
+  answered: 0,
+  dayStreak: 0,
+  bestDayStreak: 0,
+  lastGoalDate: null,
 };
 
 export const DEFAULT_PERSISTED_STATE: PersistedState = {
@@ -37,6 +56,9 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
   seenStoryIds: [],
   seenCompletionIds: [],
   mistakes: [],
+  daily: DEFAULT_DAILY,
+  levelProgress: { level: 'ALL', results: [] },
+  examResults: [],
   hasCompletedTutorial: false,
 };
 
@@ -52,6 +74,12 @@ export function loadPersistedState(): PersistedState {
       seenStoryIds: Array.isArray(parsed.seenStoryIds) ? parsed.seenStoryIds : [],
       seenCompletionIds: Array.isArray(parsed.seenCompletionIds) ? parsed.seenCompletionIds : [],
       mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
+      daily: { ...DEFAULT_DAILY, ...(parsed.daily || {}) },
+      levelProgress:
+        parsed.levelProgress && Array.isArray(parsed.levelProgress.results)
+          ? parsed.levelProgress
+          : { level: 'ALL', results: [] },
+      examResults: Array.isArray(parsed.examResults) ? parsed.examResults : [],
       hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
     };
   } catch {

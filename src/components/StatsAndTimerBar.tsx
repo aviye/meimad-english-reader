@@ -1,3 +1,4 @@
+import { ProgressHistory } from './ProgressWidgets';
 import { useRef, useState } from 'react';
 import {
   BookOpen,
@@ -15,7 +16,7 @@ import html2canvas from 'html2canvas';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { UserStats } from '../types/story';
+import { ExamResult, UserStats } from '../types/story';
 
 export function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -158,6 +159,13 @@ interface StatsOverviewModalProps {
   stats: UserStats;
   seenCount: number;
   totalStoriesCount: number;
+  progress: {
+    dayStreak: number;
+    bestDayStreak: number;
+    goal: number;
+    answeredToday: number;
+    examResults: ExamResult[];
+  };
   onClose: () => void;
 }
 
@@ -166,6 +174,7 @@ export function StatsOverviewModal({
   stats,
   seenCount,
   totalStoriesCount,
+  progress,
   onClose,
 }: StatsOverviewModalProps) {
   const shareCardRef = useRef<HTMLDivElement>(null);
@@ -350,6 +359,8 @@ export function StatsOverviewModal({
             </p>
           </div>
         </div>
+
+        <ProgressHistory {...progress} />
 
         {/* Share Action Footer (excluded from share capture) */}
         <div className="mt-4 flex flex-col gap-2">

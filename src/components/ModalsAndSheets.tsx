@@ -1,5 +1,12 @@
 import { CheckCircle2, HelpCircle, Moon, RotateCcw, Sliders, Sun, Volume2, X } from 'lucide-react';
-import { LEVEL_FILTER_OPTIONS, MistakeRecord, TIMER_PRESETS, UserSettings } from '../types/story';
+import {
+  DAILY_GOAL_OPTIONS,
+  LEVEL_FILTER_OPTIONS,
+  MistakeRecord,
+  TIMER_PRESETS,
+  UserSettings,
+} from '../types/story';
+import { daysUntil, isDue } from '../utils/progress';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -7,6 +14,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onUpdateSettings: (partial: Partial<UserSettings>) => void;
   onOpenTutorial: () => void;
+  onStartExam: () => void;
 }
 
 export function SettingsModal({
@@ -15,6 +23,7 @@ export function SettingsModal({
   onClose,
   onUpdateSettings,
   onOpenTutorial,
+  onStartExam,
 }: SettingsModalProps) {
   if (!isOpen) return null;
 
@@ -226,6 +235,51 @@ export function SettingsModal({
               </div>
             </div>
 
+            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                יעד יומי
+              </p>
+              <p className="text-xs text-stone-500 dark:text-slate-400">
+                כמה שאלות לענות בכל יום כדי לשמור על רצף ימים
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {DAILY_GOAL_OPTIONS.map((g) => {
+                  const active = settings.dailyGoal === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({ dailyGoal: g })}
+                      className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                        active
+                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                          : 'border-stone-300 bg-white text-stone-700 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {g === 0 ? 'ללא יעד' : g}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onStartExam}
+              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-right cursor-pointer hover:border-teal-500/60 dark:border-slate-800 dark:bg-slate-950/60"
+            >
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  סימולציית מבחן
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  25 דקות רצופות של סיפורים והשלמות משפט, עם סיכום בסוף
+                </p>
+              </div>
+              <span className="shrink-0 text-xs font-bold text-teal-700 dark:text-teal-400">התחל</span>
+            </button>
+
             <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
               <div className="flex items-center gap-2.5">
                 {settings.darkMode ? (
@@ -319,6 +373,12 @@ export function MistakesReviewModal({
 }: MistakesReviewModalProps) {
   if (!isOpen) return null;
 
+  const now = Date.now();
+  const sorted = [...mistakes].sort(
+    (a, b) => Number(isDue(b, now)) - Number(isDue(a, now)) || (a.dueAt ?? 0) - (b.dueAt ?? 0)
+  );
+  const dueCount = sorted.filter((m) => isDue(m, now)).length;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
@@ -333,7 +393,7 @@ export function MistakesReviewModal({
               שאלות לחזרה ({mistakes.length})
             </h2>
             <p className="text-xs text-stone-500 dark:text-slate-400">
-              תרגל שוב שאלות שטעית בהן; מענה נכון יסיר אותן מהרשימה
+              חזרה מרווחת: שאלה שענית עליה נכון חוזרת אחרי יום, 3 ימים ושבוע, ואז יוצאת מהרשימה
             </p>
           </div>
           <button
@@ -358,7 +418,16 @@ export function MistakesReviewModal({
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            {mistakes.map((m) => (
+            {dueCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onPracticeMistake(sorted[0])}
+                className="min-h-[46px] w-full rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-700 cursor-pointer dark:bg-amber-700 dark:hover:bg-amber-600"
+              >
+                התחל חזרה ({dueCount} מוכנות)
+              </button>
+            )}
+            {sorted.map((m) => (
               <div
                 key={`${m.storyId}_${m.questionId}`}
                 className="rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60"
@@ -385,6 +454,17 @@ export function MistakesReviewModal({
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-stone-600 dark:text-slate-400">
                   {m.explanationHe}
+                </p>
+                <p
+                  className={`mt-1.5 text-xs font-semibold ${
+                    isDue(m, now)
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-stone-500 dark:text-slate-400'
+                  }`}
+                >
+                  {isDue(m, now)
+                    ? 'מוכנה לחזרה'
+                    : `תחזור בעוד ${daysUntil(m.dueAt ?? 0, now)} ימים`}
                 </p>
               </div>
             ))}

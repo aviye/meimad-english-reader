@@ -55,6 +55,10 @@ export interface MistakeRecord {
   correctOptionText: string;
   explanationHe: string;
   timestamp: number;
+  /** Spaced repetition: number of correct reviews in a row (0 = new mistake). */
+  box?: number;
+  /** Spaced repetition: time (ms) when the question is ready for review again. */
+  dueAt?: number;
 }
 
 export interface UserStats {
@@ -76,6 +80,8 @@ export interface UserSettings {
   selectedLevel: LevelFilter;
   /** What happens to an unanswered question when the story timer runs out. */
   timeoutBehavior: TimeoutBehavior;
+  /** Daily goal in answered questions. 0 = no daily goal. */
+  dailyGoal: number;
 }
 
 export type TimeoutBehavior = 'mistake' | 'ignore';
@@ -145,3 +151,34 @@ export type CompletionOutcome =
   | { status: 'unanswered' }
   | { status: 'correct'; selectedIndex: number; pointsEarned: number }
   | { status: 'incorrect'; selectedIndex: number };
+
+export interface DailyProgress {
+  /** Local date (YYYY-MM-DD) that `answered` refers to. */
+  date: string;
+  answered: number;
+  /** Consecutive days on which the daily goal was reached. */
+  dayStreak: number;
+  bestDayStreak: number;
+  /** Last local date on which the goal was reached. */
+  lastGoalDate: string | null;
+}
+
+export interface LevelProgress {
+  level: LevelFilter;
+  /** Most recent answers (true = correct), newest last. */
+  results: boolean[];
+}
+
+export interface ExamResult {
+  id: number;
+  /** ISO timestamp of the exam end. */
+  endedAt: string;
+  level: LevelFilter;
+  durationSec: number;
+  storiesCompleted: number;
+  questionsAnswered: number;
+  correctAnswers: number;
+}
+
+export const DAILY_GOAL_OPTIONS = [0, 5, 10, 20, 30];
+export const EXAM_DURATION_SECONDS = 25 * 60;
