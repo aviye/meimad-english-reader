@@ -10,7 +10,7 @@ interface InfoTipProps {
 export function InfoTip({ text, label = 'מה זה?' }: InfoTipProps) {
   const [open, setOpen] = useState(false);
   return (
-    <span className="relative inline-flex">
+    <span className="relative inline-flex" data-html2canvas-ignore="true">
       <button
         type="button"
         aria-label={label}
