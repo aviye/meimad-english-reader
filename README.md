@@ -52,3 +52,9 @@ npm run build      # בניית production לתיקיית dist/
   בכל הצגה).
 - `evidenceSentenceIndices` מצביע על מספרי המשפטים (מ־0) שמוכיחים את התשובה.
 - מילי מחסן המילים צריכות להופיע בטקסט עצמו.
+
+## Data validation
+
+`npm run validate` checks every story (unique ids, option/answer/evidence indices in range, non-empty Hebrew explanations, level names, STARTER stories shorter than BASIC). Run it after adding stories.
+
+Story levels: `STARTER` (very short and easy, 4 sentences), `BASIC`, `INTERMEDIATE`, `ADVANCED`. New stories go in a new `src/data/stories/partN.ts` file registered in `index.ts`.

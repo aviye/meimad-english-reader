@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   soundAndHapticsEnabled: true,
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',
+  timeoutBehavior: 'mistake',
 };
 
 export const DEFAULT_PERSISTED_STATE: PersistedState = {

@@ -1,4 +1,4 @@
-export type StoryLevel = 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
+export type StoryLevel = 'STARTER' | 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
 export type LevelFilter = 'ALL' | StoryLevel;
 
 export interface WordBankItem {
@@ -74,7 +74,11 @@ export interface UserSettings {
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;
+  /** What happens to an unanswered question when the story timer runs out. */
+  timeoutBehavior: TimeoutBehavior;
 }
+
+export type TimeoutBehavior = 'mistake' | 'ignore';
 
 export type AnswerOutcome =
   | { status: 'unanswered' }
@@ -97,6 +101,7 @@ export interface AudioState {
 }
 
 export const LEVEL_LABELS_HE: Record<StoryLevel, string> = {
+  STARTER: 'קצרים וקלים מאוד',
   BASIC: 'מילים קלות מאוד',
   INTERMEDIATE: 'מילים קלות',
   ADVANCED: 'רגיל',
@@ -104,6 +109,7 @@ export const LEVEL_LABELS_HE: Record<StoryLevel, string> = {
 
 export const LEVEL_FILTER_OPTIONS: { value: LevelFilter; labelHe: string }[] = [
   { value: 'ALL', labelHe: 'כל הרמות' },
+  { value: 'STARTER', labelHe: 'קצרים וקלים מאוד' },
   { value: 'BASIC', labelHe: 'מילים קלות מאוד' },
   { value: 'INTERMEDIATE', labelHe: 'מילים קלות' },
   { value: 'ADVANCED', labelHe: 'רגיל' },

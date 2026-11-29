@@ -47,11 +47,11 @@ import {
   SettingsModal,
 } from './components/ModalsAndSheets';
 import { ConfettiBurst } from './components/ConfettiBurst';
+import { CoachMarkTour } from './components/CoachMarkTour';
 import {
   StorySummaryModal,
   StreakCelebrationModal,
   SupportiveBreakModal,
-  TutorialModal,
 } from './components/GameplayModals';
 
 function getStoriesByLevel(stories: Story[], levelFilter: LevelFilter): Story[] {
@@ -233,8 +233,15 @@ export default function App() {
       });
       playFeedbackSound(false, persisted.settings.soundAndHapticsEnabled);
 
-      // A timeout counts as an answered question: update the stats and save
-      // the question to the mistakes list, exactly like a wrong answer.
+      // Setting "ignore": show the answer but leave stats, streak, mistakes
+      // list and the supportive-break counter untouched.
+      if (persisted.settings.timeoutBehavior === 'ignore') {
+        return;
+      }
+
+      // Setting "mistake" (default): a timeout counts as an answered
+      // question: update the stats and save the question to the mistakes
+      // list, exactly like a wrong answer.
       const timeoutMistake: MistakeRecord = {
         storyId: currentStory.id,
         storyTitleHe: currentStory.titleHe,
@@ -284,6 +291,7 @@ export default function App() {
     isReviewMode,
     persisted.settings.timerSeconds,
     persisted.settings.soundAndHapticsEnabled,
+    persisted.settings.timeoutBehavior,
     outcome.status,
     remainingSeconds,
     isAnyModalOpen,
@@ -767,6 +775,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="help"
               onClick={() => setTutorialOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               aria-label="מדריך שימוש"
@@ -777,6 +786,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="mistakes"
               onClick={() => setMistakesOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 hover:text-teal-800 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-teal-300"
               title="שאלות לחזרה"
@@ -792,6 +802,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="settings"
               onClick={() => setSettingsOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               aria-label="הגדרות"
@@ -803,6 +814,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="reset"
               onClick={() => setResetConfirmOpen(true)}
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:border-rose-300 hover:bg-rose-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
               aria-label="איפוס"
@@ -930,7 +942,7 @@ export default function App() {
       )}
 
       {/* Modals */}
-      <TutorialModal isOpen={tutorialOpen} onClose={handleCloseTutorial} />
+      <CoachMarkTour isOpen={tutorialOpen} onClose={handleCloseTutorial} />
 
       <StatsOverviewModal
         isOpen={statsOpen}

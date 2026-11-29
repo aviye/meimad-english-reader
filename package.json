@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "validate": "tsx scripts/validate-data.ts"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^8.0.2",

@@ -61,6 +61,7 @@ export function HeaderStatusStrip({
       {/* Compact Stats Trigger */}
       <button
         type="button"
+        data-tour="stats"
         onClick={onOpenStatsModal}
         className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 transition-colors hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         title="לחץ לצפייה בנתוני ההתקדמות"
@@ -90,6 +91,7 @@ export function HeaderStatusStrip({
       {!isReviewMode && (
         <button
           type="button"
+          data-tour="timer"
           onClick={onTogglePause}
           className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold font-num transition-colors cursor-pointer ${
             isPaused

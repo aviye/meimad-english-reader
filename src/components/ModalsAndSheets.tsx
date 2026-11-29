@@ -194,6 +194,38 @@ export function SettingsModal({
               />
             </label>
 
+            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                כשנגמר הזמן לשאלה
+              </p>
+              <p className="text-xs text-stone-500 dark:text-slate-400">
+                מה לעשות עם שאלה שלא נענתה בזמן
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([
+                  { value: 'mistake', labelHe: 'ייספר כטעות' },
+                  { value: 'ignore', labelHe: 'ייתעלם (לא נספר)' },
+                ] as const).map((opt) => {
+                  const active = settings.timeoutBehavior === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({ timeoutBehavior: opt.value })}
+                      className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                        active
+                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                          : 'border-stone-300 bg-white text-stone-700 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {opt.labelHe}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
               <div className="flex items-center gap-2.5">
                 {settings.darkMode ? (
@@ -256,7 +288,7 @@ export function SettingsModal({
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-            <span>פתח מדריך למשתמש</span>
+            <span>הצג שוב את ההדרכה</span>
           </button>
 
           <button
