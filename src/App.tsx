@@ -23,6 +23,7 @@ function exerciseSecondsFor(storyTimerSeconds: number): number {
 import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
 import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolSize } from './data/beginner';
 import { BeginnerPane } from './components/BeginnerPane';
+import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
 import { ModeTabs } from './components/ModeTabs';
 import {
   AnswerOutcome,
@@ -318,8 +319,16 @@ export default function App() {
     isDue(m, Date.now())
   ).length;
 
+  const newsOpen =
+    persisted.hasCompletedTutorial &&
+    persisted.lastSeenNewsId !== LATEST_NEWS_ID &&
+    !splashOpen &&
+    !tutorialOpen &&
+    !exam;
+
   const isAnyModalOpen =
     splashOpen ||
+    newsOpen ||
     isTimerPaused ||
     tutorialOpen ||
     summaryOpen ||
@@ -1048,8 +1057,14 @@ export default function App() {
   const handleCloseTutorial = useCallback(() => {
     setTutorialOpen(false);
     setPersisted((prev) =>
-      prev.hasCompletedTutorial ? prev : { ...prev, hasCompletedTutorial: true }
+      prev.hasCompletedTutorial && prev.lastSeenNewsId
+        ? prev
+        : { ...prev, hasCompletedTutorial: true, lastSeenNewsId: prev.lastSeenNewsId ?? LATEST_NEWS_ID }
     );
+  }, []);
+
+  const handleCloseNews = useCallback(() => {
+    setPersisted((prev) => ({ ...prev, lastSeenNewsId: LATEST_NEWS_ID }));
   }, []);
 
   // Android hardware back button: close the top-most open layer instead of
@@ -1172,6 +1187,7 @@ export default function App() {
       ...DEFAULT_PERSISTED_STATE,
       settings: persisted.settings,
       hasCompletedTutorial: true,
+      lastSeenNewsId: persisted.lastSeenNewsId,
     };
     setExam(null);
     setExamResult(null);
@@ -1556,6 +1572,14 @@ export default function App() {
       )}
 
       {/* Modals */}
+      <WhatsNewModal
+        isOpen={newsOpen}
+        onClose={handleCloseNews}
+        onOpenTutorial={() => {
+          handleCloseNews();
+          setTutorialOpen(true);
+        }}
+      />
       <CoachMarkTour isOpen={tutorialOpen && !splashOpen} onClose={handleCloseTutorial} />
 
       <StatsOverviewModal

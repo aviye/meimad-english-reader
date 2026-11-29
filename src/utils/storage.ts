@@ -23,6 +23,8 @@ export interface PersistedState {
   modeProgress: Record<PracticeMode, ModeProgress>;
   examResults: ExamResult[];
   hasCompletedTutorial: boolean;
+  /** Id of the last 'what's new' note the user saw (null = never). */
+  lastSeenNewsId: string | null;
 }
 
 export const DEFAULT_STATS: UserStats = {
@@ -93,6 +95,7 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
   modeProgress: DEFAULT_MODE_PROGRESS,
   examResults: [],
   hasCompletedTutorial: false,
+  lastSeenNewsId: null,
 };
 
 export function loadPersistedState(): PersistedState {
@@ -115,6 +118,10 @@ export function loadPersistedState(): PersistedState {
       modeProgress: loadModeProgress((parsed as { modeProgress?: unknown }).modeProgress),
       examResults: Array.isArray(parsed.examResults) ? parsed.examResults : [],
       hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
+      lastSeenNewsId:
+        typeof (parsed as { lastSeenNewsId?: unknown }).lastSeenNewsId === 'string'
+          ? ((parsed as { lastSeenNewsId: string }).lastSeenNewsId)
+          : null,
     };
   } catch {
     return DEFAULT_PERSISTED_STATE;
