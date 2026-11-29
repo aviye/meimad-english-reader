@@ -62,6 +62,15 @@ export interface MistakeRecord {
   dueAt?: number;
 }
 
+/** Mistake tracking for words and sentences. Leaves the list after 2 correct answers in a row. */
+export interface BeginnerMistake {
+  id: string;
+  kind: 'word' | 'sentence';
+  wrongCount: number;
+  consecutiveCorrect: number;
+  lastWrongAt: number;
+}
+
 export interface UserStats {
   score: number;
   totalAnswered: number;

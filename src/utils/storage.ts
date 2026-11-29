@@ -1,4 +1,5 @@
 import {
+  BeginnerMistake,
   DailyProgress,
   ExamResult,
   LevelProgress,
@@ -22,6 +23,10 @@ export interface PersistedState {
   /** Last 20 answers per practice mode (words / sentences / stories). */
   modeProgress: Record<PracticeMode, ModeProgress>;
   examResults: ExamResult[];
+  /** Open word/sentence mistakes by item id. */
+  beginnerMistakes: Record<string, BeginnerMistake>;
+  /** Number of word/sentence mistakes that graduated (2 correct in a row). */
+  beginnerMastered: number;
   hasCompletedTutorial: boolean;
   /** Id of the last 'what's new' note the user saw (null = never). */
   lastSeenNewsId: string | null;
@@ -95,9 +100,27 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
   levelProgress: { level: 'ALL', results: [] },
   modeProgress: DEFAULT_MODE_PROGRESS,
   examResults: [],
+  beginnerMistakes: {},
+  beginnerMastered: 0,
   hasCompletedTutorial: false,
   lastSeenNewsId: null,
 };
+
+function loadBeginnerMistakes(raw: unknown): Record<string, BeginnerMistake> {
+  const out: Record<string, BeginnerMistake> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, v] of Object.entries(raw as Record<string, Partial<BeginnerMistake>>)) {
+    if (!v || (v.kind !== 'word' && v.kind !== 'sentence')) continue;
+    out[id] = {
+      id,
+      kind: v.kind,
+      wrongCount: typeof v.wrongCount === 'number' ? v.wrongCount : 1,
+      consecutiveCorrect: typeof v.consecutiveCorrect === 'number' ? v.consecutiveCorrect : 0,
+      lastWrongAt: typeof v.lastWrongAt === 'number' ? v.lastWrongAt : 0,
+    };
+  }
+  return out;
+}
 
 export function loadPersistedState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_PERSISTED_STATE;
@@ -118,6 +141,11 @@ export function loadPersistedState(): PersistedState {
           : { level: 'ALL', results: [] },
       modeProgress: loadModeProgress((parsed as { modeProgress?: unknown }).modeProgress),
       examResults: Array.isArray(parsed.examResults) ? parsed.examResults : [],
+      beginnerMistakes: loadBeginnerMistakes((parsed as { beginnerMistakes?: unknown }).beginnerMistakes),
+      beginnerMastered:
+        typeof (parsed as { beginnerMastered?: unknown }).beginnerMastered === 'number'
+          ? (parsed as { beginnerMastered: number }).beginnerMastered
+          : 0,
       hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
       lastSeenNewsId:
         typeof (parsed as { lastSeenNewsId?: unknown }).lastSeenNewsId === 'string'

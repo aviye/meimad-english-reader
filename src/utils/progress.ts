@@ -156,3 +156,59 @@ export function advanceMistakes(
 export function daysUntil(dueAt: number, now: number): number {
   return Math.max(1, Math.ceil((dueAt - now) / DAY_MS));
 }
+
+/** Correct answers in a row that remove a word/sentence from the mistakes list. */
+export const BEGINNER_MASTERY_CORRECT = 2;
+
+/**
+ * Word/sentence mistakes. A wrong answer adds the item (or raises its wrongCount and
+ * resets its streak). A correct answer on a listed item adds 1 to its streak, and at
+ * BEGINNER_MASTERY_CORRECT it leaves the list. Pure.
+ */
+export function recordBeginnerResult(
+  prev: PersistedState,
+  exercise: { id: string; kind?: 'word' | 'sentence' },
+  correct: boolean,
+  now: number = Date.now()
+): PersistedState {
+  if (exercise.kind !== 'word' && exercise.kind !== 'sentence') return prev;
+  const existing = prev.beginnerMistakes[exercise.id];
+  if (!correct) {
+    return {
+      ...prev,
+      beginnerMistakes: {
+        ...prev.beginnerMistakes,
+        [exercise.id]: {
+          id: exercise.id,
+          kind: exercise.kind,
+          wrongCount: (existing?.wrongCount ?? 0) + 1,
+          consecutiveCorrect: 0,
+          lastWrongAt: now,
+        },
+      },
+    };
+  }
+  if (!existing) return prev;
+  const streak = existing.consecutiveCorrect + 1;
+  if (streak >= BEGINNER_MASTERY_CORRECT) {
+    const rest = { ...prev.beginnerMistakes };
+    delete rest[exercise.id];
+    return { ...prev, beginnerMistakes: rest, beginnerMastered: prev.beginnerMastered + 1 };
+  }
+  return {
+    ...prev,
+    beginnerMistakes: { ...prev.beginnerMistakes, [exercise.id]: { ...existing, consecutiveCorrect: streak } },
+  };
+}
+
+/** Open mistakes of one beginner mode, most wrong first. */
+export function openBeginnerMistakes(
+  state: PersistedState,
+  mode: PracticeMode
+): import('../types/story').BeginnerMistake[] {
+  const kind = mode === 'WORDS' ? 'word' : mode === 'SENTENCES' ? 'sentence' : null;
+  if (!kind) return [];
+  return Object.values(state.beginnerMistakes)
+    .filter((m) => m.kind === kind)
+    .sort((a, b) => b.wrongCount - a.wrongCount || b.lastWrongAt - a.lastWrongAt);
+}
