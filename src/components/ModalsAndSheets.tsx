@@ -1,5 +1,6 @@
 import { CheckCircle2, HelpCircle, Moon, RotateCcw, Sliders, Sun, Volume2, X } from 'lucide-react';
 import {
+  CONTENT_TYPE_OPTIONS,
   DAILY_GOAL_OPTIONS,
   LEVEL_FILTER_OPTIONS,
   MistakeRecord,
@@ -71,6 +72,36 @@ export function SettingsModal({
                     key={opt.value}
                     type="button"
                     onClick={() => onUpdateSettings({ selectedLevel: opt.value })}
+                    className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {opt.labelHe}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Content type */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              סוג התרגול
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+              מה יוצג בתרגול הרגיל (סימולציית מבחן תמיד משלבת את שניהם)
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {CONTENT_TYPE_OPTIONS.map((opt) => {
+                const active = settings.contentType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ contentType: opt.value })}
                     className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                       active
                         ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'

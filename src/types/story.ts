@@ -82,7 +82,17 @@ export interface UserSettings {
   timeoutBehavior: TimeoutBehavior;
   /** Daily goal in answered questions. 0 = no daily goal. */
   dailyGoal: number;
+  /** What the normal rotation serves (exam mode always mixes both). */
+  contentType: ContentType;
 }
+
+export type ContentType = 'MIXED' | 'STORIES' | 'COMPLETIONS';
+
+export const CONTENT_TYPE_OPTIONS: { value: ContentType; labelHe: string }[] = [
+  { value: 'STORIES', labelHe: 'סיפורים בלבד' },
+  { value: 'COMPLETIONS', labelHe: 'שאלות השלמה בלבד' },
+  { value: 'MIXED', labelHe: 'מעורבב' },
+];
 
 export type TimeoutBehavior = 'mistake' | 'ignore';
 
