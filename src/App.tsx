@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { ALL_STORIES } from './data/stories';
 import { SENTENCE_COMPLETIONS } from './data/completions';
+
+/** One exercise is a single question: give it about a third of the story timer. */
+function exerciseSecondsFor(storyTimerSeconds: number): number {
+  return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
+}
 import { useStoryAudio } from './hooks/useStoryAudio';
 import {
   AnswerOutcome,
@@ -45,6 +50,7 @@ import {
 import {
   DailyGoalBar,
   ExamBanner,
+  ExamFinishModal,
   ExamIntroModal,
   ExamResultsModal,
   LevelUpModal,
@@ -94,8 +100,12 @@ interface ExamState {
   endsAt: number;
   level: LevelFilter;
   stories: number;
-  questions: number;
-  correct: number;
+  storyQuestions: number;
+  storyCorrect: number;
+  completions: number;
+  completionsCorrect: number;
+  /** Total milliseconds the clock was stopped because a popup was open. */
+  pausedMs: number;
 }
 
 function pickRandomCompletion(
@@ -204,6 +214,12 @@ export default function App() {
   examRef.current = exam;
   const [examRemaining, setExamRemaining] = useState(EXAM_DURATION_SECONDS);
   const [examIntroOpen, setExamIntroOpen] = useState(false);
+  const [examFinishOpen, setExamFinishOpen] = useState(false);
+  const examPausedAtRef = useRef<number | null>(null);
+  const currentPauseMs = useCallback(
+    () => (examPausedAtRef.current === null ? 0 : Date.now() - examPausedAtRef.current),
+    []
+  );
   const [examResult, setExamResult] = useState<ExamResult | null>(null);
   const [examPrevious, setExamPrevious] = useState<ExamResult | null>(null);
 
@@ -256,7 +272,27 @@ export default function App() {
   const isLastQuestion = questionIndex >= currentStory.questions.length - 1;
 
   const levelUpTarget =
-exam ? null : shouldSuggestLevelUp(persisted);
+    exam || persisted.settings.contentType === 'COMPLETIONS'
+      ? null
+      : shouldSuggestLevelUp(persisted);
+
+  const activeTimerSeconds = exam
+    ? EXAM_DURATION_SECONDS
+    : currentExercise
+    ? exerciseSecondsFor(persisted.settings.timerSeconds)
+    : persisted.settings.timerSeconds;
+
+  const completionsPool = useMemo(
+    () =>
+      persisted.settings.selectedLevel === 'ALL'
+        ? SENTENCE_COMPLETIONS
+        : SENTENCE_COMPLETIONS.filter((c) => c.level === persisted.settings.selectedLevel),
+    [persisted.settings.selectedLevel]
+  );
+  const completionsSeen = useMemo(() => {
+    const seen = new Set(persisted.seenCompletionIds);
+    return completionsPool.filter((c) => seen.has(c.id)).length;
+  }, [completionsPool, persisted.seenCompletionIds]);
 
   const dueMistakesCount = persisted.mistakes.filter((m) =>
     isDue(m, Date.now())
@@ -275,6 +311,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
     resetConfirmOpen ||
     cycleModalOpen ||
     examIntroOpen ||
+    examFinishOpen ||
     examResult !== null ||
     levelUpTarget !== null;
 
@@ -361,7 +398,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
       setConsecutiveErrors((prev) => {
         const next = prev + 1;
         if (!isReviewMode && next >= 3 && next % 3 === 0) {
-          setSupportiveBreakOpen(true);
+          if (!examRef.current) setSupportiveBreakOpen(true);
         }
         return next;
       });
@@ -478,6 +515,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
         setSummaryOpen(false);
         setCurrentExercise(prepareCompletion(item));
         setExerciseOutcome({ status: 'unanswered' });
+        setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
         setStoryChangedNotice(true);
         return;
       }
@@ -487,6 +525,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
     persisted.seenCompletionIds,
     persisted.settings.contentType,
     persisted.settings.selectedLevel,
+    persisted.settings.timerSeconds,
     currentExercise,
     currentStory.level,
     stopAudio,
@@ -508,7 +547,13 @@ exam ? null : shouldSuggestLevelUp(persisted);
       playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
       const exerciseId = currentExercise.id;
       setExam((e) =>
-        e ? { ...e, questions: e.questions + 1, correct: e.correct + (isCorrect ? 1 : 0) } : e
+        e
+          ? {
+              ...e,
+              completions: e.completions + 1,
+              completionsCorrect: e.completionsCorrect + (isCorrect ? 1 : 0),
+            }
+          : e
       );
 
       if (isCorrect) {
@@ -550,7 +595,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
         const nextErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(nextErrCount);
         if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
-          setSupportiveBreakOpen(true);
+          if (!examRef.current) setSupportiveBreakOpen(true);
         }
       }
     },
@@ -563,6 +608,61 @@ exam ? null : shouldSuggestLevelUp(persisted);
     ]
   );
 
+  // Timer for sentence-completion exercises (not used in exam mode, which has
+  // its own clock). Same settings as the story timer.
+  useEffect(() => {
+    if (
+      !currentExercise ||
+      exam ||
+      persisted.settings.timerSeconds === 0 ||
+      exerciseOutcome.status !== 'unanswered' ||
+      isAnyModalOpen
+    ) {
+      return;
+    }
+    if (remainingSeconds <= 0) {
+      setExerciseOutcome({ status: 'timed_out' });
+      playFeedbackSound(false, persisted.settings.soundAndHapticsEnabled);
+      if (persisted.settings.timeoutBehavior === 'ignore') return;
+      const exerciseId = currentExercise.id;
+      setPersisted((prev) =>
+        trackAnswer(
+          {
+            ...prev,
+            stats: {
+              ...prev.stats,
+              totalAnswered: prev.stats.totalAnswered + 1,
+              currentStreak: 0,
+            },
+            seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+              ? prev.seenCompletionIds
+              : [...prev.seenCompletionIds, exerciseId],
+          },
+          false
+        )
+      );
+      setConsecutiveErrors((prev) => {
+        const next = prev + 1;
+        if (next >= 3 && next % 3 === 0) setSupportiveBreakOpen(true);
+        return next;
+      });
+      return;
+    }
+    const id = window.setInterval(() => {
+      setRemainingSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [
+    currentExercise,
+    exam,
+    persisted.settings.timerSeconds,
+    persisted.settings.timeoutBehavior,
+    persisted.settings.soundAndHapticsEnabled,
+    exerciseOutcome.status,
+    remainingSeconds,
+    isAnyModalOpen,
+  ]);
+
   const handleSelectOption = useCallback(
     (selectedIdx: number) => {
       if (outcome.status !== 'unanswered') return;
@@ -570,7 +670,13 @@ exam ? null : shouldSuggestLevelUp(persisted);
       const isCorrect = selectedIdx === currentQuestion.correctIndex;
       playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
       setExam((e) =>
-        e ? { ...e, questions: e.questions + 1, correct: e.correct + (isCorrect ? 1 : 0) } : e
+        e
+          ? {
+              ...e,
+              storyQuestions: e.storyQuestions + 1,
+              storyCorrect: e.storyCorrect + (isCorrect ? 1 : 0),
+            }
+          : e
       );
 
       if (!isReviewMode) {
@@ -676,7 +782,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
         const nextErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(nextErrCount);
         if (!isReviewMode && nextErrCount >= 3 && nextErrCount % 3 === 0) {
-          setSupportiveBreakOpen(true);
+          if (!examRef.current) setSupportiveBreakOpen(true);
         }
       }
     },
@@ -792,8 +898,11 @@ exam ? null : shouldSuggestLevelUp(persisted);
       endsAt: now + EXAM_DURATION_SECONDS * 1000,
       level: persisted.settings.selectedLevel,
       stories: 0,
-      questions: 0,
-      correct: 0,
+      storyQuestions: 0,
+      storyCorrect: 0,
+      completions: 0,
+      completionsCorrect: 0,
+      pausedMs: 0,
     });
     loadNextRandomStory();
   }, [persisted.settings.selectedLevel, loadNextRandomStory]);
@@ -810,11 +919,15 @@ exam ? null : shouldSuggestLevelUp(persisted);
       level: e.level,
       durationSec: Math.min(
         EXAM_DURATION_SECONDS,
-        Math.max(1, Math.round((now - e.startedAt) / 1000))
+        Math.max(1, Math.round((now - e.startedAt - e.pausedMs - currentPauseMs()) / 1000))
       ),
       storiesCompleted: e.stories,
-      questionsAnswered: e.questions,
-      correctAnswers: e.correct,
+      questionsAnswered: e.storyQuestions + e.completions,
+      correctAnswers: e.storyCorrect + e.completionsCorrect,
+      storyQuestions: e.storyQuestions,
+      storyCorrect: e.storyCorrect,
+      completionsAnswered: e.completions,
+      completionsCorrect: e.completionsCorrect,
     };
     setExamPrevious(persistedRef.current.examResults.at(-1) ?? null);
     setPersisted((prev) => ({
@@ -822,12 +935,13 @@ exam ? null : shouldSuggestLevelUp(persisted);
       examResults: [...prev.examResults, result].slice(-30),
     }));
     setExam(null);
+    setExamFinishOpen(false);
     setSummaryOpen(false);
     setCelebratingStreak(null);
     setConfettiActive(false);
     setSupportiveBreakOpen(false);
     setExamResult(result);
-  }, [stopAudio]);
+  }, [stopAudio, currentPauseMs]);
 
   const closeExamResult = useCallback(() => {
     setExamResult(null);
@@ -838,10 +952,27 @@ exam ? null : shouldSuggestLevelUp(persisted);
     }
   }, [loadNextRandomStory, advanceToNext, persisted.settings.contentType]);
 
-  // Exam countdown (wall-clock based, so it cannot drift or be paused)
+  // Exam clock: wall-clock based. It stops while any popup is open (the time
+  // spent in the popup is added to the end time when the popup closes).
+  useEffect(() => {
+    if (!exam) {
+      examPausedAtRef.current = null;
+      return;
+    }
+    if (isAnyModalOpen) {
+      if (examPausedAtRef.current === null) examPausedAtRef.current = Date.now();
+    } else if (examPausedAtRef.current !== null) {
+      const d = Date.now() - examPausedAtRef.current;
+      examPausedAtRef.current = null;
+      setExam((e) => (e ? { ...e, endsAt: e.endsAt + d, pausedMs: e.pausedMs + d } : e));
+    }
+  }, [isAnyModalOpen, exam !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Exam countdown
   useEffect(() => {
     if (!exam) return;
     const tick = () => {
+      if (examPausedAtRef.current !== null) return;
       const left = Math.max(0, Math.ceil((exam.endsAt - Date.now()) / 1000));
       setExamRemaining(left);
       if (left <= 0) finishExam();
@@ -1068,7 +1199,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
       {/* Single-Row Top Bar (min 56px + safe-area top) hosting compact stats, timer, and razor-thin progress line */}
       <header
         className={`safe-area-header sticky top-0 z-30 border-b border-stone-200/90 bg-[#FAF9F5]/95 backdrop-blur-sm transition-[filter] duration-200 dark:border-slate-800 dark:bg-slate-900/95 ${
-          isTimerPaused ? 'blur-md pointer-events-none select-none' : ''
+          isTimerPaused ? 'blur-[3px] pointer-events-none select-none' : ''
         }`}
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
@@ -1086,9 +1217,9 @@ exam ? null : shouldSuggestLevelUp(persisted);
               stats={persisted.stats}
               seenCount={seenInActivePool}
               totalStoriesCount={activePoolStories.length}
-              timerSeconds={exam ? EXAM_DURATION_SECONDS : persisted.settings.timerSeconds}
+              timerSeconds={activeTimerSeconds}
               remainingSeconds={exam ? examRemaining : remainingSeconds}
-              isReviewMode={isReviewMode || (currentExercise !== null && !exam)}
+              isReviewMode={isReviewMode}
               isPaused={isTimerPaused}
               onTogglePause={() => {
                 if (exam) return;
@@ -1153,9 +1284,9 @@ exam ? null : shouldSuggestLevelUp(persisted);
         </div>
 
         <HeaderProgressLine
-          timerSeconds={exam ? EXAM_DURATION_SECONDS : persisted.settings.timerSeconds}
+          timerSeconds={activeTimerSeconds}
           remainingSeconds={exam ? examRemaining : remainingSeconds}
-          isReviewMode={isReviewMode || (currentExercise !== null && !exam)}
+          isReviewMode={isReviewMode}
         />
       </header>
 
@@ -1163,8 +1294,9 @@ exam ? null : shouldSuggestLevelUp(persisted);
         <ExamBanner
           remainingSeconds={examRemaining}
           stories={exam.stories}
-          questions={exam.questions}
-          onFinish={finishExam}
+          storyQuestions={exam.storyQuestions}
+          completions={exam.completions}
+          onFinish={() => setExamFinishOpen(true)}
         />
       ) : (
         <DailyGoalBar
@@ -1181,7 +1313,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
       <main
         className={`mx-auto max-w-7xl px-3 pt-4 transition-[filter] duration-200 sm:px-6 sm:pt-6 ${
           isAnswered ? 'safe-area-main-sticky lg:pb-8' : 'safe-area-main lg:pb-8'
-        } ${isTimerPaused ? 'blur-md pointer-events-none select-none' : ''}`}
+        } ${isTimerPaused ? 'blur-[3px] pointer-events-none select-none' : ''}`}
       >
         {isRestingView ? (
           <section className="mx-auto my-8 max-w-xl rounded-2xl border border-stone-200/90 bg-[#FAF9F5] p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -1274,7 +1406,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
       {!isRestingView && !currentExercise && isAnswered && (
         <div
           className={`safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md transition-[filter] duration-200 lg:hidden dark:border-slate-800 dark:bg-slate-900/95 ${
-            isTimerPaused ? 'blur-md pointer-events-none select-none' : ''
+            isTimerPaused ? 'blur-[3px] pointer-events-none select-none' : ''
           }`}
         >
           <div className="mx-auto max-w-xl">
@@ -1304,6 +1436,8 @@ exam ? null : shouldSuggestLevelUp(persisted);
         stats={persisted.stats}
         seenCount={seenInActivePool}
         totalStoriesCount={activePoolStories.length}
+        completionsSeen={completionsSeen}
+        completionsTotal={completionsPool.length}
         progress={{
           dayStreak: activeDayStreak(persisted.daily, Date.now()),
           bestDayStreak: persisted.daily.bestDayStreak,
@@ -1363,6 +1497,18 @@ exam ? null : shouldSuggestLevelUp(persisted);
         onCancel={() => setExamIntroOpen(false)}
       />
 
+      <ExamFinishModal
+        isOpen={examFinishOpen && exam !== null}
+        remainingSeconds={examRemaining}
+        stories={exam?.stories ?? 0}
+        storyQuestions={exam?.storyQuestions ?? 0}
+        storyCorrect={exam?.storyCorrect ?? 0}
+        completions={exam?.completions ?? 0}
+        completionsCorrect={exam?.completionsCorrect ?? 0}
+        onFinish={finishExam}
+        onContinue={() => setExamFinishOpen(false)}
+      />
+
       <ExamResultsModal
         result={examResult}
         previous={examPrevious}
@@ -1400,7 +1546,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
       {/* Blurred Pause Overlay */}
       {isTimerPaused && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#F7F5F0]/75 p-4 backdrop-blur-lg dark:bg-slate-950/80"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-label="הטיימר מושהה"
