@@ -20,7 +20,10 @@ import { SENTENCE_COMPLETIONS } from './data/completions';
 function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
-import { useStoryAudio } from './hooks/useStoryAudio';
+import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
+import { pickBeginnerExercise, beginnerIdPrefix } from './data/beginner';
+import { BeginnerPane } from './components/BeginnerPane';
+import { ModeTabs, ModeLevelUpBanner } from './components/ModeTabs';
 import {
   AnswerOutcome,
   CompletionOutcome,
@@ -28,6 +31,7 @@ import {
   EXAM_DURATION_SECONDS,
   ExamResult,
   PresentedCompletion,
+  PracticeMode,
   LevelFilter,
   MistakeRecord,
   PresentedStory,
@@ -45,6 +49,7 @@ import {
   newMistakeFields,
   nextLevel,
   shouldSuggestLevelUp,
+  modeLevelUpSuggestion,
   trackAnswer,
 } from './utils/progress';
 import {
@@ -109,6 +114,11 @@ interface ExamState {
   completionsCorrect: number;
   /** Total milliseconds the clock was stopped because a popup was open. */
   pausedMs: number;
+}
+
+/** Which practice mode an exercise belongs to (beginner items carry a kind). */
+function modeOfExercise(e: PresentedCompletion | null): PracticeMode {
+  return e?.kind === 'word' ? 'WORDS' : e?.kind === 'sentence' ? 'SENTENCES' : 'STORIES';
 }
 
 function pickRandomCompletion(
@@ -275,13 +285,15 @@ export default function App() {
     pronounceWord,
     stop: stopAudio,
   } = useStoryAudio(currentStory.sentences);
+  ttsRate.value = persisted.settings.ttsRate;
+
 
   const currentQuestion =
     currentStory.questions[questionIndex] ?? currentStory.questions[0];
   const isLastQuestion = questionIndex >= currentStory.questions.length - 1;
 
   const levelUpTarget =
-    exam || persisted.settings.contentType === 'COMPLETIONS'
+    exam || persisted.settings.mode !== 'STORIES' || persisted.settings.contentType === 'COMPLETIONS'
       ? null
       : shouldSuggestLevelUp(persisted);
 
@@ -496,8 +508,32 @@ export default function App() {
 
   // After a finished story (or exercise): sometimes serve a sentence-completion
   // exercise instead of the next story.
-  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType }) => {
+  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType; mode?: PracticeMode }) => {
     const level = opts?.level ?? persisted.settings.selectedLevel;
+    // Beginner modes (words / sentences) serve their own items. Exams always use stories.
+    const mode: PracticeMode = examRef.current ? 'STORIES' : (opts?.mode ?? persisted.settings.mode);
+    if (mode !== 'STORIES') {
+      const pick = pickBeginnerExercise(mode, persisted.seenCompletionIds);
+      if (pick) {
+        stopAudio();
+        if (pick.resetSeen) {
+          const prefix = beginnerIdPrefix(mode);
+          setPersisted((prev) => ({
+            ...prev,
+            seenCompletionIds: prev.seenCompletionIds.filter((id) => !prefix || !id.startsWith(prefix)),
+          }));
+        }
+        setIsReviewMode(false);
+        setIsRestingView(false);
+        setIsTimerPaused(false);
+        setSummaryOpen(false);
+        setCurrentExercise(prepareCompletion(pick.exercise));
+        setExerciseOutcome({ status: 'unanswered' });
+        setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
+        setStoryChangedNotice(true);
+        return;
+      }
+    }
     // Exam mode always mixes stories and exercises.
     const contentType = examRef.current
       ? 'MIXED'
@@ -534,6 +570,7 @@ export default function App() {
   }, [
     persisted.seenCompletionIds,
     persisted.settings.contentType,
+    persisted.settings.mode,
     persisted.settings.selectedLevel,
     persisted.settings.timerSeconds,
     currentExercise,
@@ -544,7 +581,7 @@ export default function App() {
 
   // Completions-only mode: start on an exercise instead of the initial story.
   useEffect(() => {
-    if (persisted.settings.contentType === 'COMPLETIONS' && !tutorialOpen) {
+    if ((persisted.settings.contentType === 'COMPLETIONS' || persisted.settings.mode !== 'STORIES') && !tutorialOpen) {
       advanceToNext();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -584,7 +621,7 @@ export default function App() {
           seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
             ? prev.seenCompletionIds
             : [...prev.seenCompletionIds, exerciseId],
-        }, true));
+        }, true, undefined, modeOfExercise(currentExercise)));
         if (nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
           setConfettiActive(true);
           setCelebratingStreak(nextStreak);
@@ -601,7 +638,7 @@ export default function App() {
           seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
             ? prev.seenCompletionIds
             : [...prev.seenCompletionIds, exerciseId],
-        }, false));
+        }, false, undefined, modeOfExercise(currentExercise)));
         const nextErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(nextErrCount);
         if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
@@ -648,7 +685,9 @@ export default function App() {
               ? prev.seenCompletionIds
               : [...prev.seenCompletionIds, exerciseId],
           },
-          false
+          false,
+          undefined,
+          modeOfExercise(currentExercise)
         )
       );
       setConsecutiveErrors((prev) => {
@@ -1112,6 +1151,31 @@ export default function App() {
     [stopAudio]
   );
 
+  const modeSuggestion = exam ? null : modeLevelUpSuggestion(persisted);
+
+  const handleSelectMode = useCallback(
+    (m: PracticeMode) => {
+      if (m === persisted.settings.mode) return;
+      stopAudio();
+      setPersisted((prev) => ({ ...prev, settings: { ...prev.settings, mode: m } }));
+      advanceToNext({ mode: m });
+    },
+    [persisted.settings.mode, stopAudio, advanceToNext]
+  );
+
+  const handleDismissModeSuggestion = useCallback(() => {
+    setPersisted((prev) => {
+      const cur = prev.modeProgress[prev.settings.mode];
+      return {
+        ...prev,
+        modeProgress: {
+          ...prev.modeProgress,
+          [prev.settings.mode]: { ...cur, dismissedAtTotal: cur.total },
+        },
+      };
+    });
+  }, []);
+
   const handleConfirmReset = useCallback(() => {
     stopAudio();
     const freshState: PersistedState = {
@@ -1143,6 +1207,14 @@ export default function App() {
     setOutcome({ status: 'unanswered' });
     setRemainingSeconds(persisted.settings.timerSeconds);
     setStoryChangedNotice(true);
+    if (persisted.settings.mode !== 'STORIES') {
+      const pick = pickBeginnerExercise(persisted.settings.mode, []);
+      if (pick) {
+        setCurrentExercise(prepareCompletion(pick.exercise));
+        setExerciseOutcome({ status: 'unanswered' });
+        setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
+      }
+    }
   }, [stopAudio, persisted.settings]);
 
   const handleStartFreshCycle = useCallback(() => {
@@ -1352,6 +1424,23 @@ export default function App() {
         />
       )}
 
+      {!exam && !splashOpen && (
+        <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-6">
+          <ModeTabs
+            mode={persisted.settings.mode}
+            progress={persisted.modeProgress}
+            onSelect={handleSelectMode}
+          />
+          {modeSuggestion && (
+            <ModeLevelUpBanner
+              nextMode={modeSuggestion}
+              onSwitch={() => handleSelectMode(modeSuggestion)}
+              onDismiss={handleDismissModeSuggestion}
+            />
+          )}
+        </div>
+      )}
+
       {/* Main Responsive Workspace — clean and spacious */}
       <main
         className={`mx-auto max-w-7xl px-3 pt-4 transition-[filter] duration-200 sm:px-6 sm:pt-6 ${
@@ -1395,6 +1484,16 @@ export default function App() {
             </div>
           </section>
         ) : currentExercise ? (
+          currentExercise.kind ? (
+          <BeginnerPane
+            exercise={currentExercise}
+            outcome={exerciseOutcome}
+            fontScale={persisted.settings.fontScale}
+            onSelectOption={handleSelectCompletion}
+            onContinue={() => advanceToNext()}
+            onSpeak={(t) => void pronounceWord(t)}
+          />
+          ) : (
           <CompletionPane
             exercise={currentExercise}
             outcome={exerciseOutcome}
@@ -1402,6 +1501,7 @@ export default function App() {
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
           />
+          )
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
             {/* Passage + Inline Speaker TTS + Word Bank + Distinct Story Switcher */}
@@ -1531,6 +1631,11 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         onOpenTutorial={() => setTutorialOpen(true)}
         onStartExam={openExamIntro}
+        mode={persisted.settings.mode}
+        onOpenVersion={() => {
+          setSettingsOpen(false);
+          setVersionOpen(true);
+        }}
         onRequestReset={() => setResetConfirmOpen(true)}
       />
 

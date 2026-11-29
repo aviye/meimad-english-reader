@@ -5,6 +5,7 @@ import {
   DAILY_GOAL_OPTIONS,
   LEVEL_FILTER_OPTIONS,
   MistakeRecord,
+  PracticeMode,
   TIMER_PRESETS,
   UserSettings,
 } from '../types/story';
@@ -30,6 +31,8 @@ interface SettingsModalProps {
   onOpenTutorial: () => void;
   onStartExam: () => void;
   onRequestReset: () => void;
+  onOpenVersion: () => void;
+  mode: PracticeMode;
 }
 
 export function SettingsModal({
@@ -40,6 +43,8 @@ export function SettingsModal({
   onOpenTutorial,
   onStartExam,
   onRequestReset,
+  onOpenVersion,
+  mode,
 }: SettingsModalProps) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -73,66 +78,10 @@ export function SettingsModal({
         </div>
 
         <div className="mt-5 space-y-6">
-          {/* Difficulty level filter */}
-          <div>
-            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
-              השם שלי
-            </p>
-            {editingName ? (
-              <form
-                className="mt-2 flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onUpdateSettings({ userName: nameDraft.trim() });
-                  setEditingName(false);
-                }}
-              >
-                <input
-                  id="settings-name"
-                  type="text"
-                  autoFocus
-                  value={nameDraft}
-                  maxLength={30}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  placeholder="השם שלך"
-                  className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50"
-                />
-                <button
-                  type="submit"
-                  aria-label="שמור שם"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white cursor-pointer dark:bg-teal-600"
-                >
-                  <Check className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="בטל"
-                  onClick={() => setEditingName(false)}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 text-stone-600 cursor-pointer dark:border-slate-700 dark:text-slate-300"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </form>
-            ) : (
-              <div className="mt-1 flex items-center gap-2">
-                <span className="text-base font-semibold text-teal-800 dark:text-teal-300">
-                  {settings.userName?.trim() || 'לא הוגדר'}
-                </span>
-                <button
-                  type="button"
-                  aria-label="שנה שם"
-                  onClick={() => {
-                    setNameDraft(settings.userName ?? '');
-                    setEditingName(true);
-                  }}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-teal-700 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800"
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </div>
+          <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">תרגול</h3>
 
+          {mode === 'STORIES' && (
+          <>
           <div>
             <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
               רמת קושי של הסיפורים
@@ -190,6 +139,8 @@ export function SettingsModal({
               })}
             </div>
           </div>
+          </>
+          )}
 
           {/* Timer presets */}
           <div>
@@ -265,69 +216,7 @@ export function SettingsModal({
             </div>
           </div>
 
-          {/* Font scale */}
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-stone-800 dark:text-slate-200">
-                גודל טקסט לקריאה
-              </span>
-              <span className="font-num text-xs font-bold text-teal-700 dark:text-teal-400">
-                {Math.round(settings.fontScale * 100)}%
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0.85}
-              max={1.45}
-              step={0.05}
-              value={settings.fontScale}
-              onChange={(e) =>
-                onUpdateSettings({ fontScale: Number(e.target.value) })
-              }
-              className="mt-2 w-full accent-teal-700 cursor-pointer"
-              aria-label="התאמת גודל טקסט"
-            />
-          </div>
-
-          {/* Toggles */}
           <div className="space-y-2.5">
-            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
-              <div>
-                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                  מצב ללא מחסן מילים (אתגר)
-                </p>
-                <p className="text-xs text-stone-500 dark:text-slate-400">
-                  הסתר את רשימת הפירושים בעברית בזמן הקריאה
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.challengeMode}
-                onChange={(e) =>
-                  onUpdateSettings({ challengeMode: e.target.checked })
-                }
-                className="h-5 w-5 accent-teal-700 cursor-pointer"
-              />
-            </label>
-
-            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
-              <div>
-                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                  הסתר כותרות והנחיה בעברית (אתגר נוסף)
-                </p>
-                <p className="text-xs text-stone-500 dark:text-slate-400">
-                  קרא את הטקסט באנגלית בלי לדעת מראש על מה הסיפור
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.hideHebrewTitles}
-                onChange={(e) =>
-                  onUpdateSettings({ hideHebrewTitles: e.target.checked })
-                }
-                className="h-5 w-5 accent-teal-700 cursor-pointer"
-              />
-            </label>
 
             <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
               <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
@@ -406,6 +295,164 @@ export function SettingsModal({
               <span className="shrink-0 text-xs font-bold text-teal-700 dark:text-teal-400">התחל</span>
             </button>
 
+          </div>
+
+          {mode === 'STORIES' && (
+          <>
+          <div className="space-y-2.5">
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  מצב ללא מחסן מילים (אתגר)
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  הסתר את רשימת הפירושים בעברית בזמן הקריאה
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.challengeMode}
+                onChange={(e) =>
+                  onUpdateSettings({ challengeMode: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                  הסתר כותרות והנחיה בעברית (אתגר נוסף)
+                </p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  קרא את הטקסט באנגלית בלי לדעת מראש על מה הסיפור
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.hideHebrewTitles}
+                onChange={(e) =>
+                  onUpdateSettings({ hideHebrewTitles: e.target.checked })
+                }
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+          </div>
+          </>
+          )}
+
+          <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">תצוגה ושמע</h3>
+
+          {/* Difficulty level filter */}
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
+              השם שלי
+            </p>
+            {editingName ? (
+              <form
+                className="mt-2 flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onUpdateSettings({ userName: nameDraft.trim() });
+                  setEditingName(false);
+                }}
+              >
+                <input
+                  id="settings-name"
+                  type="text"
+                  autoFocus
+                  value={nameDraft}
+                  maxLength={30}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="השם שלך"
+                  className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50"
+                />
+                <button
+                  type="submit"
+                  aria-label="שמור שם"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white cursor-pointer dark:bg-teal-600"
+                >
+                  <Check className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="בטל"
+                  onClick={() => setEditingName(false)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 text-stone-600 cursor-pointer dark:border-slate-700 dark:text-slate-300"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </form>
+            ) : (
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-base font-semibold text-teal-800 dark:text-teal-300">
+                  {settings.userName?.trim() || 'לא הוגדר'}
+                </span>
+                <button
+                  type="button"
+                  aria-label="שנה שם"
+                  onClick={() => {
+                    setNameDraft(settings.userName ?? '');
+                    setEditingName(true);
+                  }}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-teal-700 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Font scale */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-stone-800 dark:text-slate-200">
+                גודל טקסט לקריאה
+              </span>
+              <span className="font-num text-xs font-bold text-teal-700 dark:text-teal-400">
+                {Math.round(settings.fontScale * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.85}
+              max={1.45}
+              step={0.05}
+              value={settings.fontScale}
+              onChange={(e) =>
+                onUpdateSettings({ fontScale: Number(e.target.value) })
+              }
+              className="mt-2 w-full accent-teal-700 cursor-pointer"
+              aria-label="התאמת גודל טקסט"
+            />
+          </div>
+
+          <div>
+            <p className="text-sm font-bold text-stone-800 dark:text-slate-200">מהירות הקראה</p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">באיזו מהירות להקריא באנגלית</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {[
+                { v: 0.7, t: 'איטי' },
+                { v: 0.95, t: 'רגיל' },
+                { v: 1.15, t: 'מהיר' },
+              ].map((o) => (
+                <button
+                  key={o.v}
+                  type="button"
+                  onClick={() => onUpdateSettings({ ttsRate: o.v })}
+                  className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm font-semibold cursor-pointer ${
+                    settings.ttsRate === o.v
+                      ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                      : 'border-stone-300 bg-white text-stone-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {o.t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
             <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
               <div className="flex items-center gap-2.5">
                 {settings.darkMode ? (
@@ -455,6 +502,20 @@ export function SettingsModal({
                 className="h-5 w-5 accent-teal-700 cursor-pointer"
               />
             </label>
+          </div>
+
+          <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">נתונים</h3>
+
+          <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">בדיקת עדכונים</p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">ראה את גרסת האפליקציה ובדוק אם יש עדכון חדש</p>
+            <button
+              type="button"
+              onClick={onOpenVersion}
+              className="mt-2.5 inline-flex min-h-[44px] items-center rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              בדוק עדכונים
+            </button>
           </div>
         </div>
 

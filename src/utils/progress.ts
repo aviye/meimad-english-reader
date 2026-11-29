@@ -1,4 +1,4 @@
-import { LevelFilter, MistakeRecord, StoryLevel } from '../types/story';
+import { LevelFilter, MistakeRecord, PracticeMode, StoryLevel } from '../types/story';
 import { PersistedState } from './storage';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -10,6 +10,41 @@ export const REVIEW_INTERVAL_DAYS = [1, 3, 7];
 export const LEVEL_UP_WINDOW = 10;
 /** Correct answers needed inside that window. */
 export const LEVEL_UP_MIN_CORRECT = 9;
+
+/** Rolling window of answers kept per practice mode. */
+export const MODE_WINDOW = 20;
+/** Level-up banner: at least this many answers in the window... */
+export const MODE_READY_MIN_ANSWERS = 10;
+/** ...and at least this share correct. */
+export const MODE_READY_MIN_ACCURACY = 0.8;
+const MODE_ORDER: PracticeMode[] = ['WORDS', 'SENTENCES', 'STORIES'];
+
+export function modeAccuracy(p: { results: boolean[] }): number {
+  return p.results.length === 0 ? 0 : p.results.filter(Boolean).length / p.results.length;
+}
+
+export function isModeReady(p: { results: boolean[] }): boolean {
+  return p.results.length >= MODE_READY_MIN_ANSWERS && modeAccuracy(p) >= MODE_READY_MIN_ACCURACY;
+}
+
+export function nextMode(mode: PracticeMode): PracticeMode | null {
+  const i = MODE_ORDER.indexOf(mode);
+  return i >= 0 && i < MODE_ORDER.length - 1 ? MODE_ORDER[i + 1] : null;
+}
+
+/**
+ * The mode to suggest moving to, or null. Shown when the current mode is
+ * mastered, and not again until 10 more answers after a dismissal.
+ */
+export function modeLevelUpSuggestion(state: PersistedState): PracticeMode | null {
+  const mode = state.settings.mode;
+  const next = nextMode(mode);
+  if (!next) return null;
+  const p = state.modeProgress[mode];
+  if (!isModeReady(p)) return null;
+  if (p.dismissedAtTotal !== null && p.total - p.dismissedAtTotal < MODE_READY_MIN_ANSWERS) return null;
+  return next;
+}
 
 const LEVEL_ORDER: StoryLevel[] = ['STARTER', 'BASIC', 'INTERMEDIATE', 'ADVANCED'];
 
@@ -37,7 +72,8 @@ export function activeDayStreak(daily: PersistedState['daily'], now: number): nu
 export function trackAnswer(
   prev: PersistedState,
   correct: boolean,
-  now: number = Date.now()
+  now: number = Date.now(),
+  mode: PracticeMode = 'STORIES'
 ): PersistedState {
   const today = localDateKey(now);
   const yesterday = localDateKey(now - DAY_MS);
@@ -59,9 +95,21 @@ export function trackAnswer(
     };
   }
 
+  const old = prev.modeProgress[mode];
+  const modeProgress = {
+    ...prev.modeProgress,
+    [mode]: {
+      ...old,
+      results: [...old.results, correct].slice(-MODE_WINDOW),
+      total: old.total + 1,
+    },
+  };
+
   let levelProgress = prev.levelProgress;
   const level = prev.settings.selectedLevel;
-  if (level === 'ALL') {
+  if (mode !== 'STORIES') {
+    // Beginner answers do not count toward the story sub-level suggestion.
+  } else if (level === 'ALL') {
     levelProgress = { level, results: [] };
   } else {
     const base = levelProgress.level === level ? levelProgress.results : [];
@@ -70,7 +118,7 @@ export function trackAnswer(
       results: [...base, correct].slice(-LEVEL_UP_WINDOW),
     };
   }
-  return { ...prev, daily, levelProgress };
+  return { ...prev, daily, levelProgress, modeProgress };
 }
 
 export function nextLevel(level: LevelFilter): StoryLevel | null {
