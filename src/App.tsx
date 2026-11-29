@@ -1118,6 +1118,7 @@ export default function App() {
     setCurrentExercise(null);
     exercisesInRowRef.current = 0;
     setResetConfirmOpen(false);
+    setSettingsOpen(false);
     setIsReviewMode(false);
     setIsRestingView(false);
     setIsTimerPaused(false);
@@ -1283,17 +1284,6 @@ export default function App() {
             >
               <SlidersHorizontal className="h-4 w-4 text-stone-600 dark:text-slate-300" />
               <span className="hidden md:inline">הגדרות</span>
-            </button>
-
-            <button
-              type="button"
-              data-tour="reset"
-              onClick={() => setResetConfirmOpen(true)}
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:border-rose-300 hover:bg-rose-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
-              aria-label="איפוס"
-              title="איפוס"
-            >
-              <RotateCcw className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -1503,6 +1493,7 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         onOpenTutorial={() => setTutorialOpen(true)}
         onStartExam={openExamIntro}
+        onRequestReset={() => setResetConfirmOpen(true)}
       />
 
       <ExamIntroModal

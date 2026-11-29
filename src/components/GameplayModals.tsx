@@ -222,7 +222,7 @@ export function SupportiveBreakModal({
         </h2>
 
         <p className="mt-2.5 text-center text-sm leading-relaxed text-stone-700 dark:text-slate-300">
-          שמנו לב שהשאלות האחרונות דרשו מאמץ גדול יותר, וזה טבעי לגמרי. לפעמים
+          נראה שהשאלות האחרונות דרשו מאמץ גדול יותר, וזה טבעי לגמרי. לפעמים
           הראש עייף, יש עומס מסביב, או שפשוט כרגע זה לא הרגע הכי מתאים לשחק
           ולהתרכז.
         </p>
