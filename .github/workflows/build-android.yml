@@ -30,7 +30,7 @@ jobs:
 
       - name: Install dependencies and build web bundle
         run: |
-          npm install --legacy-peer-deps
+          npm ci --legacy-peer-deps
           npm run build
 
       - name: Add Android platform if missing
@@ -44,18 +44,6 @@ jobs:
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
-
-      - name: Enable cleartext traffic in AndroidManifest.xml
-        run: |
-          node -e '
-            const fs = require("fs");
-            const manifestPath = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(manifestPath, "utf8");
-            if (!xml.includes("android:usesCleartextTraffic")) {
-              xml = xml.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
-              fs.writeFileSync(manifestPath, xml, "utf8");
-            }
-          '
 
       - name: Update Android versionCode and versionName
         env:
