@@ -53,10 +53,11 @@ import {
   newMistakeFields,
   nextLevel,
   shouldSuggestLevelUp,
-  trackAnswer,
+  trackAnswer as trackAnswerBase,
 } from './utils/progress';
 import {
   DailyGoalBar,
+  DailyGoalMini,
   ExamBanner,
   ExamFinishModal,
   ExamIntroModal,
@@ -106,6 +107,21 @@ const EXERCISE_CHANCE = 0.5;
 /** Never serve more than this many exercises in a row. */
 const MAX_EXERCISES_IN_ROW = 2;
 
+/** Start of the current question or exercise (module level so updaters can read it). */
+let questionStartedAt = Date.now();
+const MAX_ANSWER_MS = 120000;
+function elapsedAnswerMs(): number {
+  return Math.min(MAX_ANSWER_MS, Math.max(0, Date.now() - questionStartedAt));
+}
+function trackAnswer(
+  prev: PersistedState,
+  correct: boolean,
+  now?: number,
+  mode?: PracticeMode
+): PersistedState {
+  return trackAnswerBase(prev, correct, now, mode, elapsedAnswerMs());
+}
+
 interface ExamState {
   startedAt: number;
   endsAt: number;
@@ -117,6 +133,10 @@ interface ExamState {
   completionsCorrect: number;
   /** Total milliseconds the clock was stopped because a popup was open. */
   pausedMs: number;
+  /** Result of each answered item (for the dot strip). */
+  log: boolean[];
+  /** Items flagged for review. */
+  flags: { id: string; text: string }[];
 }
 
 /** Which practice mode an exercise belongs to (beginner items carry a kind). */
@@ -254,21 +274,36 @@ export default function App() {
     savePersistedState(persisted);
   }, [persisted]);
 
+  // Follow the phone's light/dark setting unless the user picked one.
+  const [systemDark, setSystemDark] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const isDark =
+    persisted.settings.themeMode === 'dark' ||
+    (persisted.settings.themeMode === 'system' && systemDark);
+
   // Sync Tailwind dark class and native Capacitor StatusBar
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', persisted.settings.darkMode);
+    document.documentElement.classList.toggle('dark', isDark);
 
     if (Capacitor.isNativePlatform()) {
       document.documentElement.classList.add('capacitor-native');
       StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
       StatusBar.setStyle({
-        style: persisted.settings.darkMode ? Style.Dark : Style.Light,
+        style: isDark ? Style.Dark : Style.Light,
       }).catch(() => {});
       StatusBar.setBackgroundColor({
-        color: persisted.settings.darkMode ? '#0F172A' : '#FAF9F5',
+        color: isDark ? '#0F172A' : '#FAF9F5',
       }).catch(() => {});
     }
-  }, [persisted.settings.darkMode]);
+  }, [isDark]);
 
   // Brief indicator when a new story is loaded
   useEffect(() => {
@@ -360,13 +395,54 @@ export default function App() {
 
   const recordQuestionResult = useCallback(
     (result: StoryQuestionResult) => {
+      const withTime = { ...result, timeMs: result.timeMs ?? elapsedAnswerMs() };
       setStoryResults((prev) => {
         const filtered = prev.filter((r) => r.questionId !== result.questionId);
-        return [...filtered, result];
+        return [...filtered, withTime];
       });
     },
     []
   );
+
+  // Answer timing restarts whenever a new question or exercise appears.
+  useEffect(() => {
+    questionStartedAt = Date.now();
+  }, [currentQuestion.id, currentExercise?.id]);
+
+  const [newBests, setNewBests] = useState({ score: false, fast: false });
+  useEffect(() => {
+    if (!summaryOpen) return;
+    const timed = storyResults.filter((r) => typeof r.timeMs === 'number');
+    const pts = storyResults.reduce((s, r) => s + r.pointsEarned, 0);
+    const avg = timed.length >= 3 ? timed.reduce((s, r) => s + (r.timeMs ?? 0), 0) / timed.length : null;
+    const b = persistedRef.current.bests;
+    const score = pts > 0 && b.storyScore > 0 && pts > b.storyScore;
+    const fast = avg !== null && b.fastAvgMs !== null && avg < b.fastAvgMs;
+    setNewBests({ score, fast });
+    setPersisted((prev) => ({
+      ...prev,
+      bests: {
+        storyScore: Math.max(prev.bests.storyScore, pts),
+        fastAvgMs:
+          avg === null ? prev.bests.fastAvgMs : prev.bests.fastAvgMs === null ? avg : Math.min(prev.bests.fastAvgMs, avg),
+      },
+    }));
+  }, [summaryOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleExamFlag = useCallback(() => {
+    const id = currentExercise ? currentExercise.id : currentQuestion.id;
+    const text = currentExercise ? currentExercise.sentence : currentQuestion.promptEn;
+    setExam((e) =>
+      e
+        ? {
+            ...e,
+            flags: e.flags.some((f) => f.id === id)
+              ? e.flags.filter((f) => f.id !== id)
+              : [...e.flags, { id, text }],
+          }
+        : e
+    );
+  }, [currentExercise, currentQuestion]);
 
   // Countdown timer loop
   useEffect(() => {
@@ -645,6 +721,7 @@ export default function App() {
               ...e,
               completions: e.completions + 1,
               completionsCorrect: e.completionsCorrect + (isCorrect ? 1 : 0),
+              log: [...e.log, isCorrect],
             }
           : e
       );
@@ -770,6 +847,7 @@ export default function App() {
               ...e,
               storyQuestions: e.storyQuestions + 1,
               storyCorrect: e.storyCorrect + (isCorrect ? 1 : 0),
+              log: [...e.log, isCorrect],
             }
           : e
       );
@@ -998,6 +1076,8 @@ export default function App() {
       completions: 0,
       completionsCorrect: 0,
       pausedMs: 0,
+      log: [],
+      flags: [],
     });
     loadNextRandomStory();
   }, [persisted.settings.selectedLevel, loadNextRandomStory]);
@@ -1023,6 +1103,7 @@ export default function App() {
       storyCorrect: e.storyCorrect,
       completionsAnswered: e.completions,
       completionsCorrect: e.completionsCorrect,
+      flagged: e.flags.map((f) => f.text),
     };
     setExamPrevious(persistedRef.current.examResults.at(-1) ?? null);
     setPersisted((prev) => ({
@@ -1475,9 +1556,22 @@ export default function App() {
           stories={exam.stories}
           storyQuestions={exam.storyQuestions}
           completions={exam.completions}
+          log={exam.log}
+          flagged={exam.flags.some((f) => f.id === (currentExercise ? currentExercise.id : currentQuestion.id))}
+          flagCount={exam.flags.length}
+          onToggleFlag={toggleExamFlag}
           onFinish={() => setExamFinishOpen(true)}
         />
-      ) : isBeginner ? null : (
+      ) : isBeginner ? (
+        <DailyGoalMini
+          goal={persisted.settings.dailyGoal}
+          answeredToday={
+            persisted.daily.date === localDateKey(Date.now()) ? persisted.daily.answered : 0
+          }
+          dayStreak={activeDayStreak(persisted.daily, Date.now())}
+          onClick={() => setStatsOpen(true)}
+        />
+      ) : (
         <DailyGoalBar
           goal={persisted.settings.dailyGoal}
           answeredToday={
@@ -1666,6 +1760,11 @@ export default function App() {
           answeredToday:
             persisted.daily.date === localDateKey(Date.now()) ? persisted.daily.answered : 0,
           examResults: persisted.examResults,
+          activity: persisted.activity,
+          avgMs: (() => {
+            const t = persisted.answerTime[persisted.settings.mode];
+            return t.n > 0 ? t.ms / t.n : null;
+          })(),
         }}
         onClose={() => setStatsOpen(false)}
       />
@@ -1675,6 +1774,8 @@ export default function App() {
         storyTitleHe={currentStory.titleHe}
         storyLevel={currentStory.level}
         results={storyResults}
+        newScoreBest={newBests.score}
+        newFastBest={newBests.fast}
         onStartNextStory={() => advanceToNext()}
       />
 

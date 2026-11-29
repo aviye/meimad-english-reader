@@ -45,6 +45,8 @@ export interface StoryQuestionResult {
   correctOptionText: string;
   explanationHe: string;
   pointsEarned: number;
+  /** Milliseconds from showing the question to answering it. */
+  timeMs?: number;
 }
 
 export interface MistakeRecord {
@@ -85,6 +87,8 @@ export interface UserSettings {
   challengeMode: boolean;
   hideHebrewTitles: boolean;
   darkMode: boolean;
+  /** Colour theme: follow the phone, or force light or dark. */
+  themeMode: 'system' | 'light' | 'dark';
   /** Receives experimental live updates before everyone else. */
   betaChannel: boolean;
   /** Main practice type: single words, short sentences or stories. */
@@ -220,6 +224,8 @@ export interface ExamResult {
   storyCorrect?: number;
   completionsAnswered?: number;
   completionsCorrect?: number;
+  /** Items the user flagged for review during the exam (text only). */
+  flagged?: string[];
 }
 
 export const DAILY_GOAL_OPTIONS = [0, 5, 10, 20, 30];

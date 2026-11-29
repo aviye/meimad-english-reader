@@ -1,3 +1,4 @@
+import { ActivityCard } from './ProgressWidgets';
 import { ACCURACY_TIP, InfoTip } from './InfoTip';
 import { ProgressHistory } from './ProgressWidgets';
 import { useRef, useState } from 'react';
@@ -180,6 +181,8 @@ interface StatsOverviewModalProps {
     goal: number;
     answeredToday: number;
     examResults: ExamResult[];
+    activity: Record<string, number>;
+    avgMs: number | null;
   };
   onClose: () => void;
 }
@@ -416,6 +419,12 @@ export function StatsOverviewModal({
           </div>
         </div>
 
+        <ActivityCard
+          goal={progress.goal}
+          answeredToday={progress.answeredToday}
+          activity={progress.activity}
+          avgMs={progress.avgMs}
+        />
         {!beginner && <ProgressHistory {...progress} />}
 
         {/* Share Action Footer (excluded from share capture) */}

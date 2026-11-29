@@ -256,7 +256,6 @@ export function SettingsModal({
               </div>
             </div>
 
-            {mode === 'STORIES' && (
             <>
             <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
               <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
@@ -287,6 +286,7 @@ export function SettingsModal({
               </div>
             </div>
 
+            {mode === 'STORIES' && (
             <button
               type="button"
               onClick={onStartExam}
@@ -302,8 +302,8 @@ export function SettingsModal({
               </div>
               <span className="shrink-0 text-xs font-bold text-teal-700 dark:text-teal-400">התחל</span>
             </button>
-            </>
             )}
+            </>
 
           </div>
 
@@ -480,31 +480,30 @@ export function SettingsModal({
           </div>
 
           <div className="space-y-2.5">
-            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
-              <div className="flex items-center gap-2.5">
-                {settings.darkMode ? (
-                  <Moon className="h-4 w-4 text-teal-400" />
-                ) : (
-                  <Sun className="h-4 w-4 text-amber-600" />
-                )}
-                <div>
-                  <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                    מצב כהה (Dark Mode)
-                  </p>
-                  <p className="text-xs text-stone-500 dark:text-slate-400">
-                    נוח לקריאה בשעות הערב
-                  </p>
-                </div>
+            <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">מראה</p>
+              <p className="text-xs text-stone-500 dark:text-slate-400">בהיר, כהה, או לפי הגדרת המכשיר</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([
+                  { v: 'system', t: 'לפי המכשיר' },
+                  { v: 'light', t: 'בהיר' },
+                  { v: 'dark', t: 'כהה' },
+                ] as const).map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => onUpdateSettings({ themeMode: o.v, darkMode: o.v === 'dark' })}
+                    className={`min-h-[44px] cursor-pointer rounded-xl border px-4 py-2 text-sm font-semibold ${
+                      settings.themeMode === o.v
+                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                        : 'border-stone-300 bg-white text-stone-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {o.t}
+                  </button>
+                ))}
               </div>
-              <input
-                type="checkbox"
-                checked={settings.darkMode}
-                onChange={(e) =>
-                  onUpdateSettings({ darkMode: e.target.checked })
-                }
-                className="h-5 w-5 accent-teal-700 cursor-pointer"
-              />
-            </label>
+            </div>
 
             <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
               <div className="flex items-center gap-2.5">

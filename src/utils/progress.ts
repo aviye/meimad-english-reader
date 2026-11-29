@@ -59,7 +59,8 @@ export function trackAnswer(
   prev: PersistedState,
   correct: boolean,
   now: number = Date.now(),
-  mode: PracticeMode = 'STORIES'
+  mode: PracticeMode = 'STORIES',
+  timeMs?: number
 ): PersistedState {
   const today = localDateKey(now);
   const yesterday = localDateKey(now - DAY_MS);
@@ -104,7 +105,35 @@ export function trackAnswer(
       results: [...base, correct].slice(-LEVEL_UP_WINDOW),
     };
   }
-  return { ...prev, daily, levelProgress, modeProgress };
+  const activity: Record<string, number> = { ...prev.activity, [today]: (prev.activity[today] ?? 0) + 1 };
+  const cutoff = localDateKey(now - 14 * DAY_MS);
+  for (const k of Object.keys(activity)) if (k < cutoff) delete activity[k];
+
+  let answerTime = prev.answerTime;
+  if (typeof timeMs === 'number' && timeMs > 0) {
+    const t = prev.answerTime[mode];
+    answerTime = { ...prev.answerTime, [mode]: { ms: t.ms + timeMs, n: t.n + 1 } };
+  }
+  return { ...prev, daily, levelProgress, modeProgress, activity, answerTime };
+}
+
+/** Answers per day for the last 7 days, oldest first. */
+export function lastSevenDays(
+  activity: Record<string, number>,
+  now: number
+): { label: string; count: number; today: boolean }[] {
+  const names = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+  const out: { label: string; count: number; today: boolean }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const t = now - i * DAY_MS;
+    out.push({ label: names[new Date(t).getDay()], count: activity[localDateKey(t)] ?? 0, today: i === 0 });
+  }
+  return out;
+}
+
+export function formatSeconds(ms: number): string {
+  const s = ms / 1000;
+  return s < 10 ? `${s.toFixed(1)} שנ׳` : `${Math.round(s)} שנ׳`;
 }
 
 export function nextLevel(level: LevelFilter): StoryLevel | null {
