@@ -241,7 +241,9 @@ export function useStoryAudio(sentences: string[]) {
     };
 
     utterance.onerror = () => {
-      if (token !== sessionTokenRef.current) return;
+      // Browsers fire an "interrupted"/"canceled" error when cancel() is
+      // called to pause or stop; that is expected, not a real failure.
+      if (token !== sessionTokenRef.current || isPausedRef.current) return;
       setAudioState({
         status: 'error',
         activeSentenceIndex: null,
@@ -393,6 +395,30 @@ export function useStoryAudio(sentences: string[]) {
       const clean = word.trim();
       if (!clean) return;
 
+      // Pause any ongoing story narration first, so the single word does
+      // not talk over the story or silently kill the playback chain.
+      if (audioState.status === 'playing_google') {
+        isPausedRef.current = true;
+        audioElRef.current?.pause();
+        setAudioState((prev) => ({
+          ...prev,
+          status: 'paused',
+          statusMessageHe: 'מושהה',
+        }));
+      } else if (audioState.status === 'playing_device') {
+        isPausedRef.current = true;
+        if (Capacitor.isNativePlatform()) {
+          await TextToSpeech.stop().catch(() => {});
+        } else if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        setAudioState((prev) => ({
+          ...prev,
+          status: 'paused',
+          statusMessageHe: 'מושהה',
+        }));
+      }
+
       if (Capacitor.isNativePlatform()) {
         try {
           await TextToSpeech.stop().catch(() => {});
@@ -423,7 +449,7 @@ export function useStoryAudio(sentences: string[]) {
         window.speechSynthesis.speak(speakWithEnUsVoice(clean));
       }
     },
-    [fetchAudioUrl]
+    [audioState.status, fetchAudioUrl]
   );
 
   return {

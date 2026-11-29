@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   ArrowLeft,
@@ -168,6 +169,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [confettiActive]);
 
+
   const {
     audioState,
     togglePlayPause,
@@ -230,6 +232,46 @@ export default function App() {
         pointsEarned: 0,
       });
       playFeedbackSound(false, persisted.settings.soundAndHapticsEnabled);
+
+      // A timeout counts as an answered question: update the stats and save
+      // the question to the mistakes list, exactly like a wrong answer.
+      const timeoutMistake: MistakeRecord = {
+        storyId: currentStory.id,
+        storyTitleHe: currentStory.titleHe,
+        questionId: currentQuestion.id,
+        promptEn: currentQuestion.promptEn,
+        wrongOptionText: '',
+        correctOptionText:
+          currentQuestion.options[currentQuestion.correctIndex] ?? '',
+        explanationHe: currentQuestion.explanationHe,
+        timestamp: Date.now(),
+      };
+      setPersisted((prev) => ({
+        ...prev,
+        stats: {
+          ...prev.stats,
+          totalAnswered: prev.stats.totalAnswered + 1,
+          currentStreak: 0,
+        },
+        mistakes: [
+          timeoutMistake,
+          ...prev.mistakes.filter(
+            (m) =>
+              !(
+                m.storyId === currentStory.id &&
+                m.questionId === currentQuestion.id
+              )
+          ),
+        ],
+      }));
+
+      setConsecutiveErrors((prev) => {
+        const next = prev + 1;
+        if (!isReviewMode && next >= 3 && next % 3 === 0) {
+          setSupportiveBreakOpen(true);
+        }
+        return next;
+      });
       return;
     }
 
@@ -246,6 +288,8 @@ export default function App() {
     remainingSeconds,
     isAnyModalOpen,
     currentQuestion,
+    currentStory.id,
+    currentStory.titleHe,
     recordQuestionResult,
   ]);
 
@@ -439,19 +483,34 @@ export default function App() {
       return;
     }
 
-    if (!isLastQuestion) {
-      setQuestionIndex((prev) => prev + 1);
-      setOutcome({ status: 'unanswered' });
-    } else {
+    const openStorySummary = () => {
       if (!persisted.seenStoryIds.includes(currentStory.id)) {
         markStorySeen(currentStory.id);
       }
       setSummaryOpen(true);
+    };
+
+    // The story timer is shared by all questions: once it hits zero, every
+    // remaining question would instantly time out. Jump straight to the
+    // summary instead of failing the rest of the questions one by one.
+    const storyTimeExpired =
+      persisted.settings.timerSeconds > 0 &&
+      remainingSeconds <= 0 &&
+      outcome.status === 'timed_out';
+
+    if (!isLastQuestion && !storyTimeExpired) {
+      setQuestionIndex((prev) => prev + 1);
+      setOutcome({ status: 'unanswered' });
+    } else {
+      openStorySummary();
     }
   }, [
     isReviewMode,
     isLastQuestion,
     persisted.seenStoryIds,
+    persisted.settings.timerSeconds,
+    remainingSeconds,
+    outcome.status,
     currentStory.id,
     markStorySeen,
   ]);
@@ -487,6 +546,77 @@ export default function App() {
     setPersisted((prev) =>
       prev.hasCompletedTutorial ? prev : { ...prev, hasCompletedTutorial: true }
     );
+  }, []);
+
+  // Android hardware back button: close the top-most open layer instead of
+  // killing the app. Only exits when nothing is open. The listener is
+  // registered once and reads the latest state through a ref, so state
+  // changes never stack duplicate listeners.
+  const backButtonStateRef = useRef({
+    resetConfirmOpen,
+    settingsOpen,
+    mistakesOpen,
+    statsOpen,
+    summaryOpen,
+    tutorialOpen,
+    celebratingStreak,
+    supportiveBreakOpen,
+    cycleModalOpen,
+    isTimerPaused,
+    isRestingView,
+    handleCloseTutorial,
+  });
+  backButtonStateRef.current = {
+    resetConfirmOpen,
+    settingsOpen,
+    mistakesOpen,
+    statsOpen,
+    summaryOpen,
+    tutorialOpen,
+    celebratingStreak,
+    supportiveBreakOpen,
+    cycleModalOpen,
+    isTimerPaused,
+    isRestingView,
+    handleCloseTutorial,
+  };
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const listener = CapacitorApp.addListener('backButton', () => {
+      const s = backButtonStateRef.current;
+      if (s.resetConfirmOpen) {
+        setResetConfirmOpen(false);
+      } else if (s.settingsOpen) {
+        setSettingsOpen(false);
+      } else if (s.mistakesOpen) {
+        setMistakesOpen(false);
+      } else if (s.statsOpen) {
+        setStatsOpen(false);
+      } else if (s.summaryOpen) {
+        setSummaryOpen(false);
+      } else if (s.tutorialOpen) {
+        s.handleCloseTutorial();
+      } else if (s.celebratingStreak !== null) {
+        setCelebratingStreak(null);
+      } else if (s.supportiveBreakOpen) {
+        setSupportiveBreakOpen(false);
+        setConsecutiveErrors(0);
+      } else if (s.cycleModalOpen) {
+        setCycleModalOpen(false);
+      } else if (s.isTimerPaused) {
+        setIsTimerPaused(false);
+      } else if (s.isRestingView) {
+        setIsRestingView(false);
+      } else {
+        CapacitorApp.exitApp();
+      }
+    });
+
+    return () => {
+      listener.then((l) => l.remove()).catch(() => {});
+    };
   }, []);
 
   const handlePracticeMistake = useCallback(
