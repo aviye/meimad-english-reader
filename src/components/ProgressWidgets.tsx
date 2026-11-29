@@ -259,7 +259,7 @@ export function ExamResultsModal({ result, previous, onClose }: ExamResultsModal
             המבחן הסתיים
           </h2>
           <p className="mt-1 text-xs text-stone-500 dark:text-slate-400">
-            רמה: {levelLabel(result.level)} · {Math.round(result.durationSec / 60)} דקות
+            רמה: {levelLabel(result.level)} · {Math.max(1, Math.round(result.durationSec / 60))} דקות
           </p>
         </div>
         <div className="mt-4 space-y-2.5">

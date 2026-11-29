@@ -687,7 +687,9 @@ exam ? null : shouldSuggestLevelUp(persisted);
       if (!persisted.seenStoryIds.includes(currentStory.id)) {
         markStorySeen(currentStory.id);
       }
-      setExam((e) => (e ? { ...e, stories: e.stories + 1 } : e));
+      if (!summaryOpen) {
+        setExam((e) => (e ? { ...e, stories: e.stories + 1 } : e));
+      }
       setSummaryOpen(true);
     };
 
@@ -706,6 +708,7 @@ exam ? null : shouldSuggestLevelUp(persisted);
       openStorySummary();
     }
   }, [
+    summaryOpen,
     isReviewMode,
     isLastQuestion,
     persisted.seenStoryIds,
