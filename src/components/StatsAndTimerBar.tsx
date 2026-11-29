@@ -41,6 +41,8 @@ interface HeaderStatusStripProps {
   remainingSeconds: number;
   isReviewMode: boolean;
   isPaused?: boolean;
+  /** Hide the story counter (beginner modes). */
+  hideStoryCount?: boolean;
   onTogglePause: () => void;
   onOpenStatsModal: () => void;
 }
@@ -53,6 +55,7 @@ export function HeaderStatusStrip({
   remainingSeconds,
   isReviewMode,
   isPaused = false,
+  hideStoryCount = false,
   onTogglePause,
   onOpenStatsModal,
 }: HeaderStatusStripProps) {
@@ -89,11 +92,13 @@ export function HeaderStatusStrip({
           <Target className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
           {accuracy}%
         </span>
+        {!hideStoryCount && (
         <span className="hidden items-center gap-1 font-num xl:inline-flex">
           <span className="text-stone-300 dark:text-slate-600">·</span>
           <BookOpenCheck className="h-3.5 w-3.5 text-stone-500 dark:text-slate-400" />
           {seenCount}/{totalStoriesCount}
         </span>
+        )}
       </button>
 
       {/* Compact Countdown Timer (Click to pause & blur screen) */}
@@ -167,6 +172,8 @@ interface StatsOverviewModalProps {
   totalStoriesCount: number;
   completionsSeen: number;
   completionsTotal: number;
+  /** Beginner modes: show only this item count and hide daily goal and exam history. */
+  beginner?: { labelHe: string; seen: number; total: number };
   progress: {
     dayStreak: number;
     bestDayStreak: number;
@@ -184,6 +191,7 @@ export function StatsOverviewModal({
   totalStoriesCount,
   completionsSeen,
   completionsTotal,
+  beginner,
   progress,
   onClose,
 }: StatsOverviewModalProps) {
@@ -367,6 +375,17 @@ export function StatsOverviewModal({
               </p>
             </div>
 
+            {beginner ? (
+              <div className="col-span-2 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                  {beginner.labelHe}
+                </span>
+                <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                  {beginner.seen}/{beginner.total}
+                </p>
+              </div>
+            ) : (
+              <>
             <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
               <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
                 <BookOpenCheck className="h-4 w-4 text-[#44403C] dark:text-[#CBD5E1]" />
@@ -386,16 +405,18 @@ export function StatsOverviewModal({
                 {completionsSeen}/{completionsTotal}
               </p>
             </div>
+              </>
+            )}
           </div>
 
           <div className="mt-4 border-t border-[#E7E5E4] pt-3 text-center dark:border-[#334155]">
             <p className="text-xs font-medium text-[#78716C] dark:text-[#94A3B8]">
-              מימ״ד באנגלית — תרגול הבנת הנקרא
+              {beginner ? 'מימ״ד באנגלית — תרגול למתחילים' : 'מימ״ד באנגלית — תרגול הבנת הנקרא'}
             </p>
           </div>
         </div>
 
-        <ProgressHistory {...progress} />
+        {!beginner && <ProgressHistory {...progress} />}
 
         {/* Share Action Footer (excluded from share capture) */}
         <div className="mt-4 flex flex-col gap-2">

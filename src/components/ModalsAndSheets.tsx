@@ -145,10 +145,10 @@ export function SettingsModal({
           {/* Timer presets */}
           <div>
             <p className="text-sm font-bold text-stone-800 dark:text-slate-200">
-              טיימר לסיפור
+              {mode === 'STORIES' ? 'טיימר לסיפור' : 'טיימר לתרגיל'}
             </p>
             <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
-              בחר משך זמן לכל סיפור או תרגל ללא הגבלה
+              {mode === 'STORIES' ? 'בחר משך זמן לכל סיפור או תרגל ללא הגבלה' : 'בחר כמה זמן יש לכל תרגיל, או תרגל ללא הגבלה'}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {TIMER_PRESETS.map((preset) => {
@@ -177,6 +177,10 @@ export function SettingsModal({
 
             {settings.timerSeconds > 0 && (
               <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
+                {mode !== 'STORIES' ? (
+                  <p>הזמן לכל תרגיל: {fmtTime(completionSeconds(settings.timerSeconds))}</p>
+                ) : (
+                <>
                 <p>הזמן בפועל לכל שאלה:</p>
                 {settings.contentType !== 'COMPLETIONS' && (
                   <p>סיפור: {fmtTime(settings.timerSeconds)}</p>
@@ -185,6 +189,8 @@ export function SettingsModal({
                   <p>
                     שאלת השלמה: {fmtTime(completionSeconds(settings.timerSeconds))} (שליש מזמן הסיפור)
                   </p>
+                )}
+                </>
                 )}
               </div>
             )}
@@ -220,10 +226,10 @@ export function SettingsModal({
 
             <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
               <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                כשנגמר הזמן לשאלה
+                {mode === 'STORIES' ? 'כשנגמר הזמן לשאלה' : 'כשנגמר הזמן לתרגיל'}
               </p>
               <p className="text-xs text-stone-500 dark:text-slate-400">
-                מה לעשות עם שאלה שלא נענתה בזמן
+                {mode === 'STORIES' ? 'מה לעשות עם שאלה שלא נענתה בזמן' : 'מה לעשות עם תרגיל שלא נענה בזמן'}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {([
@@ -250,6 +256,8 @@ export function SettingsModal({
               </div>
             </div>
 
+            {mode === 'STORIES' && (
+            <>
             <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
               <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
                 יעד יומי
@@ -294,6 +302,8 @@ export function SettingsModal({
               </div>
               <span className="shrink-0 text-xs font-bold text-teal-700 dark:text-teal-400">התחל</span>
             </button>
+            </>
+            )}
 
           </div>
 
