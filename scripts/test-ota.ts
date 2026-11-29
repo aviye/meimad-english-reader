@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OTA_BASE_URL, OTA_PUBLIC_KEY_B64, checkForUpdate, verifySignature, type OtaDeps } from '../src/ota/otaCore';
+import { OTA_BASE_URL, OTA_PUBLIC_KEY_B64, checkChannels, checkForUpdate, verifySignature, type OtaDeps } from '../src/ota/otaCore';
 
 let failed = 0;
 function ok(name: string, cond: boolean, extra = '') {
@@ -38,6 +38,34 @@ function mk(file: string | Error, over: Partial<OtaDeps> = {}) {
   return { deps, calls };
 }
 
+// beta channel
+{
+  const stableFile = signed({ version: '1.0.30', build: 30, url: OTA_BASE_URL + 'bundle-30.zip' });
+  const betaFile = signed({ version: '1.0.32', build: 32, url: OTA_BASE_URL + 'bundle-beta-32.zip' });
+  const seen: string[] = [];
+  const feeds = (beta?: string) => async (url: string) => {
+    seen.push(url.slice(OTA_BASE_URL.length));
+    if (url.endsWith('version-beta.json')) { if (beta) return beta; throw new Error('404'); }
+    return stableFile;
+  };
+  let bt = mk('', { fetchText: feeds(betaFile) });
+  let br = await checkChannels(bt.deps, true);
+  ok('beta device takes the newer beta bundle', br.status === 'ready' && br.version === '1.0.32');
+  seen.length = 0;
+  bt = mk('', { fetchText: feeds(betaFile) });
+  br = await checkChannels(bt.deps, false);
+  ok('stable device never reads the beta feed', br.status === 'ready' && br.version === '1.0.30' && !seen.some((x) => x.includes('beta')));
+  bt = mk('', { fetchText: feeds(betaFile), currentVersion: '1.0.33' });
+  br = await checkChannels(bt.deps, true);
+  ok('beta device on a newer build than both stays put', br.status === 'up-to-date' && bt.calls.download === 0);
+  bt = mk('', { fetchText: feeds(undefined) });
+  br = await checkChannels(bt.deps, true);
+  ok('beta device falls back to stable when no beta bundle', br.status === 'ready' && br.version === '1.0.30');
+  const evil = signed({ version: '1.0.40', build: 40, url: 'https://example.com/bundle-beta-40.zip' });
+  bt = mk('', { fetchText: feeds(evil) });
+  br = await checkChannels(bt.deps, true);
+  ok('beta bundle from a foreign url is rejected', br.status === 'ready' && br.version === '1.0.30');
+}
 // 1 valid update
 let t = mk(signed());
 let r = await checkForUpdate(t.deps);

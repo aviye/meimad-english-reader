@@ -24,13 +24,15 @@ if (!existsSync('dist/index.html')) {
 }
 const BASE = 'https://raw.githubusercontent.com/aviye/meimad-english-reader/ota/';
 mkdirSync(outDir, { recursive: true });
-const zipPath = resolve(outDir, `bundle-${build}.zip`);
+const beta = process.env.OTA_CHANNEL === 'beta';
+const bundleName = beta ? `bundle-beta-${build}.zip` : `bundle-${build}.zip`;
+const zipPath = resolve(outDir, bundleName);
 execFileSync('zip', ['-qr', '-X', zipPath, '.'], { cwd: 'dist' });
 const sha256 = createHash('sha256').update(readFileSync(zipPath)).digest('hex');
 const payload = JSON.stringify({
   version: `1.0.${build}`,
   build,
-  url: `${BASE}bundle-${build}.zip`,
+  url: `${BASE}${bundleName}`,
   sha256,
   minNativeBuild,
   createdAt: new Date().toISOString(),
@@ -46,5 +48,5 @@ if (process.env.OTA_SKIP_PIN_CHECK !== '1' && !verify('sha256', Buffer.from(payl
   console.error('Signature does not match the public key pinned in src/ota/otaCore.ts');
   process.exit(1);
 }
-writeFileSync(resolve(outDir, 'version.json'), JSON.stringify({ payload, signature }));
+writeFileSync(resolve(outDir, beta ? 'version-beta.json' : 'version.json'), JSON.stringify({ payload, signature }));
 console.log(`OTA bundle 1.0.${build} sha256=${sha256} minNativeBuild=${minNativeBuild}`);

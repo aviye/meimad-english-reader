@@ -35,6 +35,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   challengeMode: false,
   hideHebrewTitles: false,
   darkMode: false,
+  betaChannel: false,
   soundAndHapticsEnabled: true,
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',

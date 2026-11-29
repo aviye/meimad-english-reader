@@ -75,6 +75,8 @@ export interface UserSettings {
   challengeMode: boolean;
   hideHebrewTitles: boolean;
   darkMode: boolean;
+  /** Receives experimental live updates before everyone else. */
+  betaChannel: boolean;
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;
