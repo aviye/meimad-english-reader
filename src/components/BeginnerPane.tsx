@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { CompletionOutcome, PresentedCompletion } from '../types/story';
 
 interface BeginnerPaneProps {
@@ -9,6 +10,7 @@ interface BeginnerPaneProps {
   onContinue: () => void;
   /** Reads English text aloud (a word or a whole sentence). */
   autoRead: boolean;
+  onToggleAutoRead: () => void;
   onSpeak: (text: string) => void;
 }
 
@@ -30,6 +32,7 @@ export function BeginnerPane({
   onSelectOption,
   onContinue,
   autoRead,
+  onToggleAutoRead,
   onSpeak,
 }: BeginnerPaneProps) {
   const answered = outcome.status !== 'unanswered';
@@ -84,14 +87,30 @@ export function BeginnerPane({
                 ),
               )}
         </p>
-        <button
-          type="button"
-          onClick={() => onSpeak(exercise.sentence)}
-          aria-label="השמע שוב"
-          className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
-        >
-          <span>השמע</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSpeak(exercise.sentence)}
+            aria-label="השמע שוב"
+            className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
+          >
+            <span>השמע</span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleAutoRead}
+            aria-pressed={autoRead}
+            aria-label={autoRead ? 'הקראה אוטומטית פועלת, לחץ להשתקה' : 'הקראה אוטומטית כבויה, לחץ להפעלה'}
+            title={autoRead ? 'הקראה אוטומטית פועלת' : 'הקראה אוטומטית כבויה'}
+            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
+              autoRead
+                ? 'border-teal-700 text-teal-800 dark:border-teal-500 dark:text-teal-300'
+                : 'border-stone-300 text-stone-500 dark:border-slate-600 dark:text-slate-400'
+            }`}
+          >
+            {autoRead ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+          </button>
+        </div>
         {!isWord && (
           <p className="text-xs text-stone-500 dark:text-slate-400">אפשר ללחוץ גם על כל מילה כדי לשמוע אותה</p>
         )}
