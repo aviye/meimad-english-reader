@@ -59,7 +59,8 @@ export function trackAnswer(
   prev: PersistedState,
   correct: boolean,
   now: number = Date.now(),
-  mode: PracticeMode = 'STORIES'
+  mode: PracticeMode = 'STORIES',
+  timeMs?: number
 ): PersistedState {
   const today = localDateKey(now);
   const yesterday = localDateKey(now - DAY_MS);
@@ -104,7 +105,35 @@ export function trackAnswer(
       results: [...base, correct].slice(-LEVEL_UP_WINDOW),
     };
   }
-  return { ...prev, daily, levelProgress, modeProgress };
+  const activity: Record<string, number> = { ...prev.activity, [today]: (prev.activity[today] ?? 0) + 1 };
+  const cutoff = localDateKey(now - 14 * DAY_MS);
+  for (const k of Object.keys(activity)) if (k < cutoff) delete activity[k];
+
+  let answerTime = prev.answerTime;
+  if (typeof timeMs === 'number' && timeMs > 0) {
+    const t = prev.answerTime[mode];
+    answerTime = { ...prev.answerTime, [mode]: { ms: t.ms + timeMs, n: t.n + 1 } };
+  }
+  return { ...prev, daily, levelProgress, modeProgress, activity, answerTime };
+}
+
+/** Answers per day for the last 7 days, oldest first. */
+export function lastSevenDays(
+  activity: Record<string, number>,
+  now: number
+): { label: string; count: number; today: boolean }[] {
+  const names = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+  const out: { label: string; count: number; today: boolean }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const t = now - i * DAY_MS;
+    out.push({ label: names[new Date(t).getDay()], count: activity[localDateKey(t)] ?? 0, today: i === 0 });
+  }
+  return out;
+}
+
+export function formatSeconds(ms: number): string {
+  const s = ms / 1000;
+  return s < 10 ? `${s.toFixed(1)} שנ׳` : `${Math.round(s)} שנ׳`;
 }
 
 export function nextLevel(level: LevelFilter): StoryLevel | null {
@@ -155,4 +184,60 @@ export function advanceMistakes(
 
 export function daysUntil(dueAt: number, now: number): number {
   return Math.max(1, Math.ceil((dueAt - now) / DAY_MS));
+}
+
+/** Correct answers in a row that remove a word/sentence from the mistakes list. */
+export const BEGINNER_MASTERY_CORRECT = 2;
+
+/**
+ * Word/sentence mistakes. A wrong answer adds the item (or raises its wrongCount and
+ * resets its streak). A correct answer on a listed item adds 1 to its streak, and at
+ * BEGINNER_MASTERY_CORRECT it leaves the list. Pure.
+ */
+export function recordBeginnerResult(
+  prev: PersistedState,
+  exercise: { id: string; kind?: 'word' | 'sentence' },
+  correct: boolean,
+  now: number = Date.now()
+): PersistedState {
+  if (exercise.kind !== 'word' && exercise.kind !== 'sentence') return prev;
+  const existing = prev.beginnerMistakes[exercise.id];
+  if (!correct) {
+    return {
+      ...prev,
+      beginnerMistakes: {
+        ...prev.beginnerMistakes,
+        [exercise.id]: {
+          id: exercise.id,
+          kind: exercise.kind,
+          wrongCount: (existing?.wrongCount ?? 0) + 1,
+          consecutiveCorrect: 0,
+          lastWrongAt: now,
+        },
+      },
+    };
+  }
+  if (!existing) return prev;
+  const streak = existing.consecutiveCorrect + 1;
+  if (streak >= BEGINNER_MASTERY_CORRECT) {
+    const rest = { ...prev.beginnerMistakes };
+    delete rest[exercise.id];
+    return { ...prev, beginnerMistakes: rest, beginnerMastered: prev.beginnerMastered + 1 };
+  }
+  return {
+    ...prev,
+    beginnerMistakes: { ...prev.beginnerMistakes, [exercise.id]: { ...existing, consecutiveCorrect: streak } },
+  };
+}
+
+/** Open mistakes of one beginner mode, most wrong first. */
+export function openBeginnerMistakes(
+  state: PersistedState,
+  mode: PracticeMode
+): import('../types/story').BeginnerMistake[] {
+  const kind = mode === 'WORDS' ? 'word' : mode === 'SENTENCES' ? 'sentence' : null;
+  if (!kind) return [];
+  return Object.values(state.beginnerMistakes)
+    .filter((m) => m.kind === kind)
+    .sort((a, b) => b.wrongCount - a.wrongCount || b.lastWrongAt - a.lastWrongAt);
 }

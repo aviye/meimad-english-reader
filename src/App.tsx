@@ -21,8 +21,9 @@ function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
 import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
-import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolSize } from './data/beginner';
+import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolSize, buildBeginnerExerciseById } from './data/beginner';
 import { BeginnerPane } from './components/BeginnerPane';
+import { BeginnerMistakesModal } from './components/BeginnerMistakesModal';
 import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
 import { ModeTabs } from './components/ModeTabs';
 import {
@@ -45,15 +46,18 @@ import { playFeedbackSound } from './utils/soundFeedback';
 import {
   activeDayStreak,
   advanceMistakes,
+  recordBeginnerResult,
+  openBeginnerMistakes,
   isDue,
   localDateKey,
   newMistakeFields,
   nextLevel,
   shouldSuggestLevelUp,
-  trackAnswer,
+  trackAnswer as trackAnswerBase,
 } from './utils/progress';
 import {
   DailyGoalBar,
+  DailyGoalMini,
   ExamBanner,
   ExamFinishModal,
   ExamIntroModal,
@@ -103,6 +107,21 @@ const EXERCISE_CHANCE = 0.5;
 /** Never serve more than this many exercises in a row. */
 const MAX_EXERCISES_IN_ROW = 2;
 
+/** Start of the current question or exercise (module level so updaters can read it). */
+let questionStartedAt = Date.now();
+const MAX_ANSWER_MS = 120000;
+function elapsedAnswerMs(): number {
+  return Math.min(MAX_ANSWER_MS, Math.max(0, Date.now() - questionStartedAt));
+}
+function trackAnswer(
+  prev: PersistedState,
+  correct: boolean,
+  now?: number,
+  mode?: PracticeMode
+): PersistedState {
+  return trackAnswerBase(prev, correct, now, mode, elapsedAnswerMs());
+}
+
 interface ExamState {
   startedAt: number;
   endsAt: number;
@@ -114,6 +133,10 @@ interface ExamState {
   completionsCorrect: number;
   /** Total milliseconds the clock was stopped because a popup was open. */
   pausedMs: number;
+  /** Result of each answered item (for the dot strip). */
+  log: boolean[];
+  /** Items flagged for review. */
+  flags: { id: string; text: string }[];
 }
 
 /** Which practice mode an exercise belongs to (beginner items carry a kind). */
@@ -222,6 +245,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
+  // Word/sentence mistakes review session: ids to go through, most wrong first.
+  const reviewRef = useRef<{ mode: PracticeMode; ids: string[]; pos: number } | null>(null);
+  const [reviewUi, setReviewUi] = useState<{ pos: number; total: number } | null>(null);
+  const [reviewDone, setReviewDone] = useState<{ started: number } | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [cycleModalOpen, setCycleModalOpen] = useState(false);
 
@@ -247,21 +274,36 @@ export default function App() {
     savePersistedState(persisted);
   }, [persisted]);
 
+  // Follow the phone's light/dark setting unless the user picked one.
+  const [systemDark, setSystemDark] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const isDark =
+    persisted.settings.themeMode === 'dark' ||
+    (persisted.settings.themeMode === 'system' && systemDark);
+
   // Sync Tailwind dark class and native Capacitor StatusBar
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', persisted.settings.darkMode);
+    document.documentElement.classList.toggle('dark', isDark);
 
     if (Capacitor.isNativePlatform()) {
       document.documentElement.classList.add('capacitor-native');
       StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
       StatusBar.setStyle({
-        style: persisted.settings.darkMode ? Style.Dark : Style.Light,
+        style: isDark ? Style.Dark : Style.Light,
       }).catch(() => {});
       StatusBar.setBackgroundColor({
-        color: persisted.settings.darkMode ? '#0F172A' : '#FAF9F5',
+        color: isDark ? '#0F172A' : '#FAF9F5',
       }).catch(() => {});
     }
-  }, [persisted.settings.darkMode]);
+  }, [isDark]);
 
   // Brief indicator when a new story is loaded
   useEffect(() => {
@@ -318,6 +360,12 @@ export default function App() {
   const dueMistakesCount = persisted.mistakes.filter((m) =>
     isDue(m, Date.now())
   ).length;
+  const headerMistakesCount =
+    persisted.settings.mode === 'STORIES'
+      ? dueMistakesCount
+      : Object.values(persisted.beginnerMistakes).filter(
+          (m) => m.kind === (persisted.settings.mode === 'WORDS' ? 'word' : 'sentence')
+        ).length;
 
   const newsOpen =
     persisted.hasCompletedTutorial &&
@@ -347,13 +395,54 @@ export default function App() {
 
   const recordQuestionResult = useCallback(
     (result: StoryQuestionResult) => {
+      const withTime = { ...result, timeMs: result.timeMs ?? elapsedAnswerMs() };
       setStoryResults((prev) => {
         const filtered = prev.filter((r) => r.questionId !== result.questionId);
-        return [...filtered, result];
+        return [...filtered, withTime];
       });
     },
     []
   );
+
+  // Answer timing restarts whenever a new question or exercise appears.
+  useEffect(() => {
+    questionStartedAt = Date.now();
+  }, [currentQuestion.id, currentExercise?.id]);
+
+  const [newBests, setNewBests] = useState({ score: false, fast: false });
+  useEffect(() => {
+    if (!summaryOpen) return;
+    const timed = storyResults.filter((r) => typeof r.timeMs === 'number');
+    const pts = storyResults.reduce((s, r) => s + r.pointsEarned, 0);
+    const avg = timed.length >= 3 ? timed.reduce((s, r) => s + (r.timeMs ?? 0), 0) / timed.length : null;
+    const b = persistedRef.current.bests;
+    const score = pts > 0 && b.storyScore > 0 && pts > b.storyScore;
+    const fast = avg !== null && b.fastAvgMs !== null && avg < b.fastAvgMs;
+    setNewBests({ score, fast });
+    setPersisted((prev) => ({
+      ...prev,
+      bests: {
+        storyScore: Math.max(prev.bests.storyScore, pts),
+        fastAvgMs:
+          avg === null ? prev.bests.fastAvgMs : prev.bests.fastAvgMs === null ? avg : Math.min(prev.bests.fastAvgMs, avg),
+      },
+    }));
+  }, [summaryOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleExamFlag = useCallback(() => {
+    const id = currentExercise ? currentExercise.id : currentQuestion.id;
+    const text = currentExercise ? currentExercise.sentence : currentQuestion.promptEn;
+    setExam((e) =>
+      e
+        ? {
+            ...e,
+            flags: e.flags.some((f) => f.id === id)
+              ? e.flags.filter((f) => f.id !== id)
+              : [...e.flags, { id, text }],
+          }
+        : e
+    );
+  }, [currentExercise, currentQuestion]);
 
   // Countdown timer loop
   useEffect(() => {
@@ -521,6 +610,31 @@ export default function App() {
     // Beginner modes (words / sentences) serve their own items. Exams always use stories.
     const mode: PracticeMode = examRef.current ? 'STORIES' : (opts?.mode ?? persisted.settings.mode);
     if (mode !== 'STORIES') {
+      const rv = reviewRef.current;
+      if (rv && rv.mode === mode) {
+        let next = null as ReturnType<typeof buildBeginnerExerciseById>;
+        while (rv.pos < rv.ids.length && !next) {
+          next = buildBeginnerExerciseById(rv.ids[rv.pos]);
+          rv.pos++;
+        }
+        if (next) {
+          stopAudio();
+          setIsReviewMode(false);
+          setIsRestingView(false);
+          setIsTimerPaused(false);
+          setSummaryOpen(false);
+          setReviewUi({ pos: rv.pos, total: rv.ids.length });
+          setCurrentExercise(prepareCompletion(next));
+          setExerciseOutcome({ status: 'unanswered' });
+          setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
+          setStoryChangedNotice(true);
+          return;
+        }
+        // Session finished: tell the user, then continue with normal items.
+        reviewRef.current = null;
+        setReviewUi(null);
+        setReviewDone({ started: rv.ids.length });
+      }
       const pick = pickBeginnerExercise(mode, persisted.seenCompletionIds);
       if (pick) {
         stopAudio();
@@ -607,6 +721,7 @@ export default function App() {
               ...e,
               completions: e.completions + 1,
               completionsCorrect: e.completionsCorrect + (isCorrect ? 1 : 0),
+              log: [...e.log, isCorrect],
             }
           : e
       );
@@ -617,7 +732,7 @@ export default function App() {
         const nextStreak = persisted.stats.currentStreak + 1;
         setConsecutiveErrors(0);
         setExerciseOutcome({ status: 'correct', selectedIndex: selectedIdx, pointsEarned });
-        setPersisted((prev) => trackAnswer({
+        setPersisted((prev) => recordBeginnerResult(trackAnswer({
           ...prev,
           stats: {
             score: prev.stats.score + pointsEarned,
@@ -629,14 +744,14 @@ export default function App() {
           seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
             ? prev.seenCompletionIds
             : [...prev.seenCompletionIds, exerciseId],
-        }, true, undefined, modeOfExercise(currentExercise)));
+        }, true, undefined, modeOfExercise(currentExercise)), currentExercise, true));
         if (nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
           setConfettiActive(true);
           setCelebratingStreak(nextStreak);
         }
       } else {
         setExerciseOutcome({ status: 'incorrect', selectedIndex: selectedIdx });
-        setPersisted((prev) => trackAnswer({
+        setPersisted((prev) => recordBeginnerResult(trackAnswer({
           ...prev,
           stats: {
             ...prev.stats,
@@ -646,7 +761,7 @@ export default function App() {
           seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
             ? prev.seenCompletionIds
             : [...prev.seenCompletionIds, exerciseId],
-        }, false, undefined, modeOfExercise(currentExercise)));
+        }, false, undefined, modeOfExercise(currentExercise)), currentExercise, false));
         const nextErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(nextErrCount);
         if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
@@ -681,7 +796,7 @@ export default function App() {
       if (persisted.settings.timeoutBehavior === 'ignore') return;
       const exerciseId = currentExercise.id;
       setPersisted((prev) =>
-        trackAnswer(
+        recordBeginnerResult(trackAnswer(
           {
             ...prev,
             stats: {
@@ -696,7 +811,7 @@ export default function App() {
           false,
           undefined,
           modeOfExercise(currentExercise)
-        )
+        ), currentExercise, false)
       );
       setConsecutiveErrors((prev) => {
         const next = prev + 1;
@@ -732,6 +847,7 @@ export default function App() {
               ...e,
               storyQuestions: e.storyQuestions + 1,
               storyCorrect: e.storyCorrect + (isCorrect ? 1 : 0),
+              log: [...e.log, isCorrect],
             }
           : e
       );
@@ -960,6 +1076,8 @@ export default function App() {
       completions: 0,
       completionsCorrect: 0,
       pausedMs: 0,
+      log: [],
+      flags: [],
     });
     loadNextRandomStory();
   }, [persisted.settings.selectedLevel, loadNextRandomStory]);
@@ -985,6 +1103,7 @@ export default function App() {
       storyCorrect: e.storyCorrect,
       completionsAnswered: e.completions,
       completionsCorrect: e.completionsCorrect,
+      flagged: e.flags.map((f) => f.text),
     };
     setExamPrevious(persistedRef.current.examResults.at(-1) ?? null);
     setPersisted((prev) => ({
@@ -1171,10 +1290,29 @@ export default function App() {
     ? persisted.seenCompletionIds.filter((id) => id.startsWith(beginnerPrefix)).length
     : 0;
 
+  const openBeginnerMistakeList = openBeginnerMistakes(persisted, persisted.settings.mode);
+
+  const handleStartBeginnerReview = useCallback(() => {
+    const mode = persisted.settings.mode;
+    const ids = openBeginnerMistakes(persisted, mode).map((m) => m.id);
+    if (ids.length === 0) return;
+    reviewRef.current = { mode, ids, pos: 0 };
+    setMistakesOpen(false);
+    advanceToNext({ mode });
+  }, [persisted, advanceToNext]);
+
+  const handleExitBeginnerReview = useCallback(() => {
+    reviewRef.current = null;
+    setReviewUi(null);
+    advanceToNext();
+  }, [advanceToNext]);
+
   const handleSelectMode = useCallback(
     (m: PracticeMode) => {
       if (m === persisted.settings.mode) return;
       stopAudio();
+      reviewRef.current = null;
+      setReviewUi(null);
       setPersisted((prev) => ({ ...prev, settings: { ...prev.settings, mode: m } }));
       advanceToNext({ mode: m });
     },
@@ -1373,7 +1511,7 @@ export default function App() {
               <HelpCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
             </button>
 
-            {!exam && !isBeginner && (
+            {!exam && (
 <button
               type="button"
               data-tour="mistakes"
@@ -1383,9 +1521,9 @@ export default function App() {
             >
               <BookmarkCheck className="h-4 w-4 text-teal-700 dark:text-teal-400" />
               <span className="hidden md:inline">חזרה</span>
-              {dueMistakesCount > 0 && (
+              {headerMistakesCount > 0 && (
                 <span className="font-num font-bold text-amber-700 dark:text-amber-400">
-                  ({dueMistakesCount})
+                  ({headerMistakesCount})
                 </span>
               )}
             </button>
@@ -1418,9 +1556,22 @@ export default function App() {
           stories={exam.stories}
           storyQuestions={exam.storyQuestions}
           completions={exam.completions}
+          log={exam.log}
+          flagged={exam.flags.some((f) => f.id === (currentExercise ? currentExercise.id : currentQuestion.id))}
+          flagCount={exam.flags.length}
+          onToggleFlag={toggleExamFlag}
           onFinish={() => setExamFinishOpen(true)}
         />
-      ) : isBeginner ? null : (
+      ) : isBeginner ? (
+        <DailyGoalMini
+          goal={persisted.settings.dailyGoal}
+          answeredToday={
+            persisted.daily.date === localDateKey(Date.now()) ? persisted.daily.answered : 0
+          }
+          dayStreak={activeDayStreak(persisted.daily, Date.now())}
+          onClick={() => setStatsOpen(true)}
+        />
+      ) : (
         <DailyGoalBar
           goal={persisted.settings.dailyGoal}
           answeredToday={
@@ -1491,6 +1642,10 @@ export default function App() {
             fontScale={persisted.settings.fontScale}
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
+            autoRead={persisted.settings.autoRead}
+            reviewLabel={reviewUi ? `חזרה על טעויות ${reviewUi.pos}/${reviewUi.total}` : undefined}
+            onExitReview={handleExitBeginnerReview}
+            onToggleAutoRead={() => handleUpdateSettings({ autoRead: !persisted.settings.autoRead })}
             onSpeak={(t) => void pronounceWord(t)}
           />
           ) : (
@@ -1605,6 +1760,11 @@ export default function App() {
           answeredToday:
             persisted.daily.date === localDateKey(Date.now()) ? persisted.daily.answered : 0,
           examResults: persisted.examResults,
+          activity: persisted.activity,
+          avgMs: (() => {
+            const t = persisted.answerTime[persisted.settings.mode];
+            return t.n > 0 ? t.ms / t.n : null;
+          })(),
         }}
         onClose={() => setStatsOpen(false)}
       />
@@ -1614,6 +1774,8 @@ export default function App() {
         storyTitleHe={currentStory.titleHe}
         storyLevel={currentStory.level}
         results={storyResults}
+        newScoreBest={newBests.score}
+        newFastBest={newBests.fast}
         onStartNextStory={() => advanceToNext()}
       />
 
@@ -1691,8 +1853,42 @@ export default function App() {
         onDismiss={handleLevelUpDismiss}
       />
 
+      <BeginnerMistakesModal
+        isOpen={mistakesOpen && isBeginner}
+        mode={persisted.settings.mode}
+        mistakes={openBeginnerMistakeList}
+        mastered={persisted.beginnerMastered}
+        onClose={() => setMistakesOpen(false)}
+        onStartReview={handleStartBeginnerReview}
+      />
+
+      {reviewDone && isBeginner && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="סיימת את החזרה"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-xl font-bold text-stone-900 dark:text-slate-50">סיימת את החזרה</h2>
+            <p className="mt-2 text-sm leading-relaxed text-stone-700 dark:text-slate-300">
+              {openBeginnerMistakeList.length === 0
+                ? 'כל הטעויות נסגרו. כל הכבוד!'
+                : `נשארו ${openBeginnerMistakeList.length} פתוחים. עוד תשובה נכונה או שתיים ברצף וגם הם ייסגרו.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => setReviewDone(null)}
+              className="mt-5 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white hover:bg-teal-800"
+            >
+              המשך לתרגל
+            </button>
+          </div>
+        </div>
+      )}
+
       <MistakesReviewModal
-        isOpen={mistakesOpen}
+        isOpen={mistakesOpen && !isBeginner}
         mistakes={persisted.mistakes}
         onClose={() => setMistakesOpen(false)}
         onPracticeMistake={handlePracticeMistake}

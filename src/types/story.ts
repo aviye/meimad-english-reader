@@ -45,6 +45,8 @@ export interface StoryQuestionResult {
   correctOptionText: string;
   explanationHe: string;
   pointsEarned: number;
+  /** Milliseconds from showing the question to answering it. */
+  timeMs?: number;
 }
 
 export interface MistakeRecord {
@@ -62,6 +64,15 @@ export interface MistakeRecord {
   dueAt?: number;
 }
 
+/** Mistake tracking for words and sentences. Leaves the list after 2 correct answers in a row. */
+export interface BeginnerMistake {
+  id: string;
+  kind: 'word' | 'sentence';
+  wrongCount: number;
+  consecutiveCorrect: number;
+  lastWrongAt: number;
+}
+
 export interface UserStats {
   score: number;
   totalAnswered: number;
@@ -76,12 +87,16 @@ export interface UserSettings {
   challengeMode: boolean;
   hideHebrewTitles: boolean;
   darkMode: boolean;
+  /** Colour theme: follow the phone, or force light or dark. */
+  themeMode: 'system' | 'light' | 'dark';
   /** Receives experimental live updates before everyone else. */
   betaChannel: boolean;
   /** Main practice type: single words, short sentences or stories. */
   mode: PracticeMode;
   /** Speech speed for read-aloud (1 = normal). */
   ttsRate: number;
+  /** Words/sentences: read the item aloud automatically when it appears. */
+  autoRead: boolean;
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;
@@ -209,6 +224,8 @@ export interface ExamResult {
   storyCorrect?: number;
   completionsAnswered?: number;
   completionsCorrect?: number;
+  /** Items the user flagged for review during the exam (text only). */
+  flagged?: string[];
 }
 
 export const DAILY_GOAL_OPTIONS = [0, 5, 10, 20, 30];
