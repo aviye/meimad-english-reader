@@ -1492,6 +1492,7 @@ export default function App() {
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
             autoRead={persisted.settings.autoRead}
+            onToggleAutoRead={() => handleUpdateSettings({ autoRead: !persisted.settings.autoRead })}
             onSpeak={(t) => void pronounceWord(t)}
           />
           ) : (
