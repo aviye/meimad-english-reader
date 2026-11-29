@@ -1,0 +1,79 @@
+import { ArrowLeft, Sparkles } from 'lucide-react';
+
+/**
+ * Release notes shown once to existing users after an update.
+ * To announce a new change: add an entry at the top with a new id.
+ * Users who have not seen that id yet see the entries newer than it.
+ */
+export interface NewsEntry {
+  id: string;
+  titleHe: string;
+  bulletsHe: string[];
+}
+
+export const NEWS: NewsEntry[] = [
+  {
+    id: 'beginner-tracks-1',
+    titleHe: 'מה חדש באפליקציה',
+    bulletsHe: [
+      'עכשיו יש שלוש רמות בראש המסך: מילים, משפטים וסיפורים.',
+      'מילים ומשפטים מתאימים למי שרק מתחיל באנגלית: הכל מוקרא, הכתב גדול וההסברים בעברית.',
+      'הפס הקטן מתחת לכל רמה מראה כמה תשובות נכונות היו לך ב־20 התשובות האחרונות. הוא עולה כשאתה עונה נכון ויורד כשאתה טועה. ההסבר המלא נמצא בהדרכה (כפתור העזרה).',
+      'סיפורים נשארו כמו שהיו, עם מבחן, יעד יומי וחזרה על טעויות.',
+      'ההדרכה בכפתור העזרה עודכנה ומסבירה את שלוש הרמות.',
+    ],
+  },
+];
+
+export const LATEST_NEWS_ID = NEWS[0].id;
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenTutorial: () => void;
+}
+
+export function WhatsNewModal({ isOpen, onClose, onOpenTutorial }: Props) {
+  if (!isOpen) return null;
+  const entry = NEWS[0];
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={entry.titleHe}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-teal-200 bg-[#FAF9F5] p-6 shadow-2xl dark:border-teal-900 dark:bg-slate-900">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
+          <Sparkles className="h-7 w-7" />
+        </div>
+        <h2 className="mt-4 text-center text-xl font-bold text-stone-900 dark:text-slate-50">
+          {entry.titleHe}
+        </h2>
+        <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-stone-700 dark:text-slate-300">
+          {entry.bulletsHe.map((b) => (
+            <li key={b} className="flex gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600" />
+              <span>{b}</span>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          onClick={onOpenTutorial}
+          className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white cursor-pointer hover:bg-teal-800"
+        >
+          <span>הצג לי את ההדרכה</span>
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-teal-800 cursor-pointer hover:underline dark:text-teal-300"
+        >
+          הבנתי, תודה
+        </button>
+      </div>
+    </div>
+  );
+}
