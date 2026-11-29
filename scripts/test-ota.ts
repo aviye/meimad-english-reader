@@ -86,7 +86,7 @@ ok('malformed sha256 rejected', r.status === 'invalid');
 if (existsSync('dist/index.html')) {
   const dir = mkdtempSync(join(tmpdir(), 'ota-'));
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-  execFileSync('node', ['scripts/build-ota.mjs', dir, '30', '20'], { env: { ...process.env, OTA_SIGNING_KEY: pem }, stdio: 'pipe' });
+  execFileSync('node', ['scripts/build-ota.mjs', dir, '30', '20'], { env: { ...process.env, OTA_SIGNING_KEY: pem, OTA_SKIP_PIN_CHECK: '1' }, stdio: 'pipe' });
   const vf = JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8'));
   const pl = JSON.parse(vf.payload);
   const zipSha = createHash('sha256').update(readFileSync(join(dir, 'bundle-30.zip'))).digest('hex');

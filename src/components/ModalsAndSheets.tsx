@@ -721,3 +721,120 @@ export function CycleCompletedModal({
     </div>
   );
 }
+
+interface VersionModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  isNative: boolean;
+  info: { nativeVersion: string; nativeBuild: number; bundleVersion: string } | null;
+  state: { kind: string; version?: string };
+  onCheck: () => void;
+  onApply: () => void;
+}
+
+export function VersionModal({
+  isOpen,
+  onClose,
+  isNative,
+  info,
+  state,
+  onCheck,
+  onApply,
+}: VersionModalProps) {
+  if (!isOpen) return null;
+  const checking = state.kind === 'checking';
+  let statusText = 'עדיין לא נבדק';
+  let statusTone = 'text-stone-600 dark:text-slate-300';
+  if (!isNative) statusText = 'עדכונים אוטומטיים פועלים רק באפליקציית האנדרואיד';
+  else if (checking) statusText = 'בודק...';
+  else if (state.kind === 'up-to-date') {
+    statusText = 'אתה על הגרסה העדכנית';
+    statusTone = 'text-emerald-700 dark:text-emerald-400';
+  } else if (state.kind === 'ready') {
+    statusText = `יש עדכון חדש (${state.version}), הוא הורד ומוכן`;
+    statusTone = 'text-teal-700 dark:text-teal-300';
+  } else if (state.kind === 'offline') {
+    statusText = 'אין חיבור לאינטרנט, לא הצלחתי לבדוק';
+    statusTone = 'text-amber-700 dark:text-amber-400';
+  } else if (state.kind === 'needs-newer-app') {
+    statusText = 'יש גרסה חדשה שדורשת התקנה מחדש של האפליקציה (קובץ APK חדש)';
+    statusTone = 'text-amber-700 dark:text-amber-400';
+  } else if (state.kind === 'error') {
+    statusText = 'הבדיקה לא הצליחה, נסה שוב מאוחר יותר';
+    statusTone = 'text-amber-700 dark:text-amber-400';
+  }
+  const row = 'flex items-baseline justify-between gap-3 py-2';
+  return (
+    <div
+      className="fixed inset-0 z-[55] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="גרסת האפליקציה"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2.5">
+          <h2 className="text-lg font-bold text-stone-900 dark:text-slate-50">
+            גרסת האפליקציה
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="סגור"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 cursor-pointer hover:bg-stone-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-3 divide-y divide-stone-200 text-sm dark:divide-slate-800">
+          <div className={row}>
+            <span className="text-stone-600 dark:text-slate-400">האפליקציה המותקנת</span>
+            <span className="font-bold text-stone-900 dark:text-slate-50" dir="ltr">
+              {info ? `${info.nativeVersion} (${info.nativeBuild})` : '-'}
+            </span>
+          </div>
+          <div className={row}>
+            <span className="text-stone-600 dark:text-slate-400">תוכן האפליקציה (עדכון חי)</span>
+            <span className="font-bold text-stone-900 dark:text-slate-50" dir="ltr">
+              {info ? info.bundleVersion : '-'}
+            </span>
+          </div>
+        </div>
+
+        <p className={`mt-3 rounded-xl bg-white px-3 py-2.5 text-sm font-semibold dark:bg-slate-800 ${statusTone}`}>
+          {statusText}
+        </p>
+
+        <p className="mt-3 text-xs leading-relaxed text-stone-500 dark:text-slate-400">
+          יש שני חלקים: האפליקציה עצמה (הקובץ שמותקן בטלפון) ותוכן האפליקציה, שמתעדכן לבד
+          ברקע. רוב העדכונים מגיעים כעדכון חי, בלי להתקין קובץ חדש.
+        </p>
+
+        <div className="mt-5 flex items-center justify-end gap-2.5">
+          {state.kind === 'ready' ? (
+            <button
+              type="button"
+              onClick={onApply}
+              className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white cursor-pointer dark:bg-teal-600"
+            >
+              לחץ לרענון
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!isNative || checking}
+              onClick={onCheck}
+              className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white cursor-pointer disabled:opacity-50 dark:bg-teal-600"
+            >
+              {checking ? 'בודק...' : 'בדוק אם יש עדכון'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

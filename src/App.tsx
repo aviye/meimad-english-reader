@@ -75,6 +75,7 @@ import {
   MistakesReviewModal,
   ResetConfirmModal,
   SettingsModal,
+  VersionModal,
 } from './components/ModalsAndSheets';
 import { SplashScreen } from './components/SplashScreen';
 import { useNotifyAppReady, useOtaUpdate } from './ota/useOtaUpdate';
@@ -202,12 +203,14 @@ export default function App() {
   useNotifyAppReady();
   const ota = useOtaUpdate(!splashOpen);
   const otaPreview = import.meta.env.VITE_OTA_PREVIEW === '1';
+  const otaPreviewState = new URLSearchParams(window.location.search).get('ota') ?? 'up-to-date';
   const [tutorialOpen, setTutorialOpen] = useState(
     () => !persisted.hasCompletedTutorial
   );
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [versionOpen, setVersionOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [cycleModalOpen, setCycleModalOpen] = useState(false);
@@ -1248,9 +1251,14 @@ export default function App() {
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white dark:bg-teal-600">
+            <button
+              type="button"
+              onClick={() => setVersionOpen(true)}
+              aria-label="גרסת האפליקציה"
+              className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white cursor-pointer dark:bg-teal-600"
+            >
               <BookOpen className="h-4 w-4" />
-            </div>
+            </button>
             <h1 className="truncate text-sm font-bold tracking-tight text-stone-900 sm:text-base dark:text-slate-50">
               מימ״ד באנגלית
             </h1>
@@ -1564,6 +1572,20 @@ export default function App() {
         mistakes={persisted.mistakes}
         onClose={() => setMistakesOpen(false)}
         onPracticeMistake={handlePracticeMistake}
+      />
+
+      <VersionModal
+        isOpen={versionOpen}
+        onClose={() => setVersionOpen(false)}
+        isNative={Capacitor.isNativePlatform() || otaPreview}
+        info={
+          otaPreview
+            ? { nativeVersion: '1.0.17', nativeBuild: 17, bundleVersion: '1.0.17' }
+            : ota.info
+        }
+        state={otaPreview ? { kind: otaPreviewState, version: '1.0.18' } : ota.state}
+        onCheck={() => void ota.checkNow()}
+        onApply={() => void ota.applyNow()}
       />
 
       <ResetConfirmModal
