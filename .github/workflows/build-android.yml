@@ -100,6 +100,10 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease
 
+      - name: Rename signed Release APK
+        if: steps.keystore.outputs.has_keystore == 'true'
+        run: mv android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/meimad-english.apk
+
       - name: Build Debug APK (fallback when KEYSTORE_BASE64 is not set)
         if: steps.keystore.outputs.has_keystore != 'true'
         working-directory: android
@@ -112,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: meimad-english-release-apk-v1.0.${{ github.run_number }}
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/meimad-english.apk
 
       - name: Upload Debug APK workflow artifact
         if: steps.keystore.outputs.has_keystore != 'true'
@@ -129,7 +133,7 @@ jobs:
           name: Meimad English v1.0.${{ github.run_number }}
           make_latest: "true"
           generate_release_notes: true
-          files: android/app/build/outputs/apk/release/app-release.apk
+          files: android/app/build/outputs/apk/release/meimad-english.apk
 
       - name: Update rolling latest GitHub Release for direct tester link
         if: steps.keystore.outputs.has_keystore == 'true'
@@ -139,4 +143,4 @@ jobs:
           name: Meimad English Latest (v1.0.${{ github.run_number }})
           body: "גרסה אחרונה להתקנה ועדכון ישיר ללא הסרת האפליקציה: **v1.0.${{ github.run_number }}**"
           make_latest: "false"
-          files: android/app/build/outputs/apk/release/app-release.apk
+          files: android/app/build/outputs/apk/release/meimad-english.apk

@@ -14,7 +14,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import html2canvas from 'html2canvas-pro';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -225,11 +225,21 @@ export function StatsOverviewModal({
           path: 'progress-share.png',
           directory: Directory.Cache,
         });
-        await Share.share({
-          title: 'ההתקדמות שלי במימ״ד באנגלית',
-          text: 'הנה ההתקדמות שלי בתרגול הבנת הנקרא באנגלית!',
-          files: [uri],
-        });
+        try {
+          await Share.share({
+            title: 'ההתקדמות שלי במימ״ד באנגלית',
+            text: 'הנה ההתקדמות שלי בתרגול הבנת הנקרא באנגלית!',
+            files: [uri],
+          });
+        } catch (shareError) {
+          const m = shareError instanceof Error ? shareError.message.toLowerCase() : '';
+          if (shareError instanceof Error && (shareError.name === 'AbortError' || m.includes('cancel'))) throw shareError;
+          // Fallback: share a text summary if sharing the image file fails.
+          await Share.share({
+            title: 'ההתקדמות שלי במימ״ד באנגלית',
+            text: `ההתקדמות שלי במימ״ד באנגלית: ${stats.correctAnswered} תשובות נכונות מתוך ${stats.totalAnswered} (${accuracy}%).`,
+          });
+        }
         return;
       }
 
@@ -271,7 +281,11 @@ export function StatsOverviewModal({
         errorName === 'AbortError' || message.includes('cancel');
 
       if (!isCancelled) {
-        setShareFeedback('לא ניתן היה להכין את התמונה לשיתוף כרגע');
+        console.error('share-progress failed', error);
+        const detail = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 80) : '';
+        setShareFeedback(
+          `לא ניתן היה להכין את התמונה לשיתוף כרגע${detail ? ` (${detail})` : ''}`
+        );
       }
     } finally {
       setIsSharing(false);
