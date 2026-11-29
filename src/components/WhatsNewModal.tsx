@@ -60,18 +60,18 @@ export function WhatsNewModal({ isOpen, onClose, onOpenTutorial }: Props) {
         </ul>
         <button
           type="button"
-          onClick={onClose}
+          onClick={onOpenTutorial}
           className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white cursor-pointer hover:bg-teal-800"
         >
-          <span>הבנתי, תודה</span>
+          <span>הצג לי את ההדרכה</span>
           <ArrowLeft className="h-4 w-4" />
         </button>
         <button
           type="button"
-          onClick={onOpenTutorial}
+          onClick={onClose}
           className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-teal-800 cursor-pointer hover:underline dark:text-teal-300"
         >
-          הצג לי את ההדרכה
+          הבנתי, תודה
         </button>
       </div>
     </div>
