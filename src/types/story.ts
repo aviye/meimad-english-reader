@@ -82,6 +82,8 @@ export interface UserSettings {
   mode: PracticeMode;
   /** Speech speed for read-aloud (1 = normal). */
   ttsRate: number;
+  /** Words/sentences: read the item aloud automatically when it appears. */
+  autoRead: boolean;
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;

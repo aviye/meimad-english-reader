@@ -437,6 +437,23 @@ export function SettingsModal({
             />
           </div>
 
+          {mode !== 'STORIES' && (
+            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
+              <div>
+                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">הקראה אוטומטית</p>
+                <p className="text-xs text-stone-500 dark:text-slate-400">
+                  המילה או המשפט מוקראים לבד כשהם מופיעים. כשזה כבוי, אפשר ללחוץ על "השמע" או על מילה.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.autoRead}
+                onChange={(e) => onUpdateSettings({ autoRead: e.target.checked })}
+                className="h-5 w-5 accent-teal-700 cursor-pointer"
+              />
+            </label>
+          )}
+
           <div>
             <p className="text-sm font-bold text-stone-800 dark:text-slate-200">מהירות הקראה</p>
             <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">באיזו מהירות להקריא באנגלית</p>
