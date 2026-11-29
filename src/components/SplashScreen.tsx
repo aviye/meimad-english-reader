@@ -82,7 +82,7 @@ export function SplashScreen({ userName, onStart }: SplashScreenProps) {
             onClick={submit}
             className="mt-6 min-h-[48px] w-full rounded-xl bg-teal-700 px-6 py-3 text-base font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600"
           >
-            בואו נתחיל
+            בוא נתחיל
           </button>
         </div>
       )}
