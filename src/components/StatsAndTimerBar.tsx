@@ -1,4 +1,20 @@
-import { Clock, Flame, Target, Trophy, BookOpenCheck, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  BookOpen,
+  BookOpenCheck,
+  Clock,
+  Flame,
+  Loader2,
+  Pause,
+  Share2,
+  Target,
+  Trophy,
+  X,
+} from 'lucide-react';
+import html2canvas from 'html2canvas';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { UserStats } from '../types/story';
 
 export function formatCountdown(seconds: number): string {
@@ -15,7 +31,8 @@ interface HeaderStatusStripProps {
   timerSeconds: number;
   remainingSeconds: number;
   isReviewMode: boolean;
-  onOpenTimerSettings: () => void;
+  isPaused?: boolean;
+  onTogglePause: () => void;
   onOpenStatsModal: () => void;
 }
 
@@ -26,7 +43,8 @@ export function HeaderStatusStrip({
   timerSeconds,
   remainingSeconds,
   isReviewMode,
-  onOpenTimerSettings,
+  isPaused = false,
+  onTogglePause,
   onOpenStatsModal,
 }: HeaderStatusStripProps) {
   const accuracy =
@@ -68,21 +86,28 @@ export function HeaderStatusStrip({
         </span>
       </button>
 
-      {/* Compact Countdown Timer */}
+      {/* Compact Countdown Timer (Click to pause & blur screen) */}
       {!isReviewMode && (
         <button
           type="button"
-          onClick={onOpenTimerSettings}
+          onClick={onTogglePause}
           className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold font-num transition-colors cursor-pointer ${
-            isExpired
+            isPaused
+              ? 'border-teal-500 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/60 dark:text-teal-300'
+              : isExpired
               ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
               : isUrgent
               ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
               : 'border-stone-200 bg-white text-stone-800 hover:border-teal-500/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
           }`}
-          title="שנה הגדרות טיימר"
+          title={isPaused ? 'המשך טיימר' : 'השהה טיימר'}
+          aria-label={isPaused ? 'המשך טיימר' : 'השהה טיימר'}
         >
-          <Clock className="h-3.5 w-3.5 shrink-0" />
+          {isPaused ? (
+            <Pause className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+          )}
           <span>{isUnlimited ? '∞' : formatCountdown(remainingSeconds)}</span>
         </button>
       )}
@@ -141,12 +166,96 @@ export function StatsOverviewModal({
   totalStoriesCount,
   onClose,
 }: StatsOverviewModalProps) {
+  const shareCardRef = useRef<HTMLDivElement>(null);
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const accuracy =
     stats.totalAnswered > 0
       ? Math.round((stats.correctAnswered / stats.totalAnswered) * 100)
       : 0;
+
+  const handleShareProgress = async () => {
+    if (!shareCardRef.current || isSharing) return;
+
+    setIsSharing(true);
+    setShareFeedback(null);
+
+    try {
+      const isDark = document.documentElement.classList.contains('dark');
+      const canvas = await html2canvas(shareCardRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: isDark ? '#0F172A' : '#FAF9F5',
+      });
+
+      const dataUrl = canvas.toDataURL('image/png');
+
+      if (Capacitor.isNativePlatform()) {
+        const base64Data = dataUrl.replace(/^data:image\/\w+;base64,/, '');
+        await Filesystem.writeFile({
+          path: 'progress-share.png',
+          data: base64Data,
+          directory: Directory.Cache,
+        });
+        const { uri } = await Filesystem.getUri({
+          path: 'progress-share.png',
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: 'ההתקדמות שלי במימ״ד באנגלית',
+          text: 'הנה ההתקדמות שלי בתרגול הבנת הנקרא באנגלית!',
+          files: [uri],
+        });
+        return;
+      }
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/png')
+      );
+
+      if (blob && typeof File !== 'undefined') {
+        const file = new File([blob], 'meimad-progress.png', {
+          type: 'image/png',
+        });
+        if (
+          typeof navigator !== 'undefined' &&
+          typeof navigator.share === 'function' &&
+          typeof navigator.canShare === 'function' &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({
+            files: [file],
+            title: 'ההתקדמות שלי במימ״ד באנגלית',
+            text: 'הנה ההתקדמות שלי בתרגול הבנת הנקרא באנגלית!',
+          });
+          return;
+        }
+      }
+
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = 'meimad-progress.png';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setShareFeedback('תמונת ההתקדמות הורדה למכשיר');
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message.toLowerCase() : '';
+      const errorName = error instanceof Error ? error.name : '';
+      const isCancelled =
+        errorName === 'AbortError' || message.includes('cancel');
+
+      if (!isCancelled) {
+        setShareFeedback('לא ניתן היה להכין את התמונה לשיתוף כרגע');
+      }
+    } finally {
+      setIsSharing(false);
+    }
+  };
 
   return (
     <div
@@ -155,7 +264,8 @@ export function StatsOverviewModal({
       aria-modal="true"
       aria-label="נתוני התקדמות"
     >
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        {/* Modal Header (excluded from share capture) */}
         <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-slate-800">
           <h2 className="text-lg font-bold text-stone-900 dark:text-slate-100">
             נתוני ההתקדמות שלך
@@ -170,46 +280,101 @@ export function StatsOverviewModal({
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-slate-400">
-              <Trophy className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              ניקוד מצטבר
-            </span>
-            <p className="font-num mt-1 text-2xl font-bold text-stone-900 dark:text-slate-100">
-              {stats.score}
-            </p>
+        {/* Dedicated Shareable Progress Card (hex-only classes for html2canvas compatibility) */}
+        <div
+          ref={shareCardRef}
+          dir="rtl"
+          className="mt-4 rounded-2xl border border-[#E7E5E4] bg-[#FAF9F5] p-5 text-[#1C1917] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F8FAFC]"
+        >
+          <div className="flex items-center gap-3 pb-4 border-b border-[#E7E5E4] dark:border-[#334155]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-[#FFFFFF] dark:bg-[#14B8A6] dark:text-[#042F2E]">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-base font-bold leading-tight text-[#1C1917] dark:text-[#F8FAFC]">
+                מימ״ד באנגלית
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#57534E] dark:text-[#94A3B8]">
+                סיכום ההתקדמות שלי
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-slate-400">
-              <Flame className="h-4 w-4 text-orange-600 dark:text-orange-400" />
-              רצף נוכחי (שיא: {stats.bestStreak})
-            </span>
-            <p className="font-num mt-1 text-2xl font-bold text-stone-900 dark:text-slate-100">
-              {stats.currentStreak}
-            </p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                <Trophy className="h-4 w-4 text-[#D97706] dark:text-[#FBBF24]" />
+                ניקוד מצטבר
+              </span>
+              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                {stats.score}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                <Flame className="h-4 w-4 text-[#EA580C] dark:text-[#FB923C]" />
+                רצף נוכחי (שיא: {stats.bestStreak})
+              </span>
+              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                {stats.currentStreak}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                <Target className="h-4 w-4 text-[#0F766E] dark:text-[#2DD4BF]" />
+                אחוז דיוק ({stats.correctAnswered}/{stats.totalAnswered})
+              </span>
+              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                {accuracy}%
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                <BookOpenCheck className="h-4 w-4 text-[#44403C] dark:text-[#CBD5E1]" />
+                סיפורים שהושלמו
+              </span>
+              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                {seenCount}/{totalStoriesCount}
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-slate-400">
-              <Target className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-              אחוז דיוק ({stats.correctAnswered}/{stats.totalAnswered})
-            </span>
-            <p className="font-num mt-1 text-2xl font-bold text-stone-900 dark:text-slate-100">
-              {accuracy}%
+          <div className="mt-4 border-t border-[#E7E5E4] pt-3 text-center dark:border-[#334155]">
+            <p className="text-xs font-medium text-[#78716C] dark:text-[#94A3B8]">
+              מימ״ד באנגלית — תרגול הבנת הנקרא
             </p>
           </div>
+        </div>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-slate-400">
-              <BookOpenCheck className="h-4 w-4 text-stone-600 dark:text-slate-300" />
-              סיפורים ברמה זו
-            </span>
-            <p className="font-num mt-1 text-2xl font-bold text-stone-900 dark:text-slate-100">
-              {seenCount}/{totalStoriesCount}
+        {/* Share Action Footer (excluded from share capture) */}
+        <div className="mt-4 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={handleShareProgress}
+            disabled={isSharing}
+            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition-colors hover:bg-teal-800 disabled:cursor-wait disabled:opacity-75 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            {isSharing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>מכין תמונה לשיתוף...</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="h-4 w-4" />
+                <span>שתף התקדמות</span>
+              </>
+            )}
+          </button>
+
+          {shareFeedback && (
+            <p className="text-center text-xs font-medium text-stone-600 dark:text-slate-400">
+              {shareFeedback}
             </p>
-          </div>
+          )}
         </div>
       </div>
     </div>

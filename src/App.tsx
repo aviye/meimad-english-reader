@@ -7,6 +7,8 @@ import {
   BookmarkCheck,
   Coffee,
   HelpCircle,
+  Pause,
+  Play,
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -30,6 +32,7 @@ import {
   savePersistedState,
 } from './utils/storage';
 import {
+  formatCountdown,
   HeaderProgressLine,
   HeaderStatusStrip,
   StatsOverviewModal,
@@ -108,6 +111,7 @@ export default function App() {
   const [remainingSeconds, setRemainingSeconds] = useState<number>(
     () => persisted.settings.timerSeconds
   );
+  const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [isReviewMode, setIsReviewMode] = useState(false);
   const [storyChangedNotice, setStoryChangedNotice] = useState(false);
 
@@ -177,6 +181,7 @@ export default function App() {
   const isLastQuestion = questionIndex >= currentStory.questions.length - 1;
 
   const isAnyModalOpen =
+    isTimerPaused ||
     tutorialOpen ||
     summaryOpen ||
     statsOpen ||
@@ -281,6 +286,7 @@ export default function App() {
 
       setIsReviewMode(false);
       setIsRestingView(false);
+      setIsTimerPaused(false);
       setSummaryOpen(false);
       setCurrentStory(preparePresentedStory(story));
       setQuestionIndex(0);
@@ -458,6 +464,7 @@ export default function App() {
       }));
       if (typeof partial.timerSeconds === 'number') {
         setRemainingSeconds(partial.timerSeconds);
+        setIsTimerPaused(false);
       }
       if (partial.selectedLevel && partial.selectedLevel !== persisted.settings.selectedLevel) {
         loadNextRandomStory(
@@ -494,6 +501,7 @@ export default function App() {
       stopAudio();
       setIsReviewMode(true);
       setIsRestingView(false);
+      setIsTimerPaused(false);
       setCurrentStory(presented);
       setQuestionIndex(qIdx >= 0 ? qIdx : 0);
       setStoryResults([]);
@@ -514,6 +522,7 @@ export default function App() {
     setResetConfirmOpen(false);
     setIsReviewMode(false);
     setIsRestingView(false);
+    setIsTimerPaused(false);
     setConsecutiveErrors(0);
     setSummaryOpen(false);
     const { story } = pickRandomStory(
@@ -593,7 +602,11 @@ export default function App() {
       <ConfettiBurst active={confettiActive} />
 
       {/* Single-Row Top Bar (min 56px + safe-area top) hosting compact stats, timer, and razor-thin progress line */}
-      <header className="safe-area-header sticky top-0 z-30 border-b border-stone-200/90 bg-[#FAF9F5]/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
+      <header
+        className={`safe-area-header sticky top-0 z-30 border-b border-stone-200/90 bg-[#FAF9F5]/95 backdrop-blur-sm transition-[filter] duration-200 dark:border-slate-800 dark:bg-slate-900/95 ${
+          isTimerPaused ? 'blur-md pointer-events-none select-none' : ''
+        }`}
+      >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white dark:bg-teal-600">
@@ -612,7 +625,13 @@ export default function App() {
               timerSeconds={persisted.settings.timerSeconds}
               remainingSeconds={remainingSeconds}
               isReviewMode={isReviewMode}
-              onOpenTimerSettings={() => setSettingsOpen(true)}
+              isPaused={isTimerPaused}
+              onTogglePause={() => {
+                if (!isTimerPaused) {
+                  stopAudio();
+                }
+                setIsTimerPaused((prev) => !prev);
+              }}
               onOpenStatsModal={() => setStatsOpen(true)}
             />
 
@@ -673,9 +692,9 @@ export default function App() {
 
       {/* Main Responsive Workspace — clean and spacious */}
       <main
-        className={`mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6 ${
+        className={`mx-auto max-w-7xl px-3 pt-4 transition-[filter] duration-200 sm:px-6 sm:pt-6 ${
           isAnswered ? 'safe-area-main-sticky lg:pb-8' : 'safe-area-main lg:pb-8'
-        }`}
+        } ${isTimerPaused ? 'blur-md pointer-events-none select-none' : ''}`}
       >
         {isRestingView ? (
           <section className="mx-auto my-8 max-w-xl rounded-2xl border border-stone-200/90 bg-[#FAF9F5] p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -756,7 +775,11 @@ export default function App() {
 
       {/* Thumb-friendly Mobile Sticky Action Bar — only for advancing questions once answered */}
       {!isRestingView && isAnswered && (
-        <div className="safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/95">
+        <div
+          className={`safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md transition-[filter] duration-200 lg:hidden dark:border-slate-800 dark:bg-slate-900/95 ${
+            isTimerPaused ? 'blur-md pointer-events-none select-none' : ''
+          }`}
+        >
           <div className="mx-auto max-w-xl">
             <button
               type="button"
@@ -846,6 +869,58 @@ export default function App() {
         onStartFreshCycle={handleStartFreshCycle}
         onAllowRepeats={handleAllowRepeats}
       />
+
+      {/* Blurred Pause Overlay */}
+      {isTimerPaused && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#F7F5F0]/75 p-4 backdrop-blur-lg dark:bg-slate-950/80"
+          role="dialog"
+          aria-modal="true"
+          aria-label="הטיימר מושהה"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
+              <Pause className="h-7 w-7" />
+            </div>
+            <h2 className="mt-4 text-xl font-bold text-stone-900 dark:text-slate-50">
+              התרגול מושהה
+            </h2>
+            <p className="mt-2 text-sm text-stone-600 dark:text-slate-300">
+              {persisted.settings.timerSeconds > 0 ? (
+                <>
+                  הטיימר נעצר על{' '}
+                  <span className="font-num font-bold text-stone-900 dark:text-slate-100">
+                    {formatCountdown(remainingSeconds)}
+                  </span>
+                </>
+              ) : (
+                'המסך הושהה. לחץ כדי להמשיך לתרגל.'
+              )}
+            </p>
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsTimerPaused(false)}
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-bold text-white transition-colors hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+              >
+                <Play className="h-4 w-4" />
+                <span>המשך תרגול</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsTimerPaused(false);
+                  setSettingsOpen(true);
+                }}
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-xs font-semibold text-stone-700 transition-colors hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>הגדרות טיימר</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
