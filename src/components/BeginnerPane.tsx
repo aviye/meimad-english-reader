@@ -10,6 +10,9 @@ interface BeginnerPaneProps {
   onContinue: () => void;
   /** Reads English text aloud (a word or a whole sentence). */
   autoRead: boolean;
+  /** Set during a mistakes review session, e.g. 'חזרה על טעויות 2/5'. */
+  reviewLabel?: string;
+  onExitReview?: () => void;
   onToggleAutoRead: () => void;
   onSpeak: (text: string) => void;
 }
@@ -32,6 +35,8 @@ export function BeginnerPane({
   onSelectOption,
   onContinue,
   autoRead,
+  reviewLabel,
+  onExitReview,
   onToggleAutoRead,
   onSpeak,
 }: BeginnerPaneProps) {
@@ -51,6 +56,14 @@ export function BeginnerPane({
 
   return (
     <section className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+      {reviewLabel && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>{reviewLabel}</span>
+          <button type="button" onClick={onExitReview} className="min-h-[32px] cursor-pointer px-2 underline">
+            סיום החזרה
+          </button>
+        </div>
+      )}
       <p className="text-center text-sm font-semibold text-stone-600 dark:text-slate-300">
         {isWord
           ? 'לחץ על הרמקול, שמע את המילה, ובחר מה הפירוש שלה'

@@ -78,3 +78,20 @@ export function pickBeginnerExercise(
     resetSeen,
   };
 }
+
+/** Builds a fresh exercise for a stored item id, or null if the id no longer exists. */
+export function buildBeginnerExerciseById(id: string): SentenceCompletion | null {
+  const w = BEGINNER_WORDS.findIndex((x) => x.id === id);
+  if (w >= 0) return buildWordExercise(w);
+  const s = BEGINNER_SENTENCES.findIndex((x) => x.id === id);
+  if (s >= 0) return buildSentenceExercise(s);
+  return null;
+}
+
+/** Display text for the mistakes list: the English text and its Hebrew meaning. */
+export function beginnerItemLabel(id: string): { en: string; he: string } | null {
+  const w = BEGINNER_WORDS.find((x) => x.id === id);
+  if (w) return { en: w.en, he: w.he };
+  const s = BEGINNER_SENTENCES.find((x) => x.id === id);
+  return s ? { en: s.en, he: s.he } : null;
+}
