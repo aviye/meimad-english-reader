@@ -232,7 +232,7 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
       aria-label="שיעורי קריאה והגייה"
       data-pron-lessons="open"
       dir="rtl"
-      className="fixed inset-0 z-[65] flex flex-col bg-[#FAF9F5] dark:bg-slate-950"
+      className="safe-area-header fixed inset-0 z-[65] flex flex-col bg-[#FAF9F5] dark:bg-slate-950"
     >
       <header className="flex items-center gap-3 border-b border-stone-200 px-4 py-3 dark:border-slate-800">
         <button
@@ -250,7 +250,7 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto max-w-2xl space-y-5 pb-10">
+        <div className="mx-auto max-w-2xl space-y-5" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
           {!lesson && (
             <>
               <p className="text-sm leading-relaxed text-stone-700 dark:text-slate-300">
