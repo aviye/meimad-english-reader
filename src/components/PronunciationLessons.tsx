@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Check, ChevronLeft, GraduationCap, Lightbulb, Turtle, Volume2 } from 'lucide-react';
 import { CATEGORIES, Ex, PRON_LESSONS, PronLesson, Section, getPronLesson } from '../data/pronunciation';
 import { speakSequence, speakText, stopSpeaking } from '../utils/speakOnce';
@@ -43,16 +43,18 @@ const WordButton = ({ ex, slow, playing, onPlay }: { ex: Ex; slow: boolean; play
   </button>
 );
 
-function SectionView({ section, slow, playingKey, setPlayingKey }: {
+function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }: {
   section: Section;
+  sectionIndex: number;
   slow: boolean;
   playingKey: string | null;
-  setPlayingKey: (k: string | null) => void;
+  setPlayingKey: Dispatch<SetStateAction<string | null>>;
 }) {
   const play = useCallback(
     (key: string, text: string) => {
       setPlayingKey(key);
-      speakText(text, slow).then(() => setPlayingKey(null));
+      // Clear only if this word is still the highlighted one (a newer tap may have replaced it).
+      speakText(text, slow).then(() => setPlayingKey((cur) => (cur === key ? null : cur)));
     },
     [slow, setPlayingKey]
   );
@@ -77,7 +79,7 @@ function SectionView({ section, slow, playingKey, setPlayingKey }: {
       ))}
 
       {section.groups?.map((grp, gi) => {
-        const key = `g${gi}`;
+        const key = `s${sectionIndex}-g${gi}`;
         return (
           <div key={gi} className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -112,9 +114,9 @@ function SectionView({ section, slow, playingKey, setPlayingKey }: {
           <p className="text-xs font-bold text-teal-800 dark:text-teal-300">זוגות להשוואה</p>
           {section.pairs.map((pair, pi) => (
             <div key={pi} className="flex flex-wrap items-center gap-2">
-              <WordButton ex={pair.a} slow={slow} playing={playingKey === `p${pi}a`} onPlay={() => play(`p${pi}a`, pair.a.en)} />
+              <WordButton ex={pair.a} slow={slow} playing={playingKey === `s${sectionIndex}-p${pi}a`} onPlay={() => play(`s${sectionIndex}-p${pi}a`, pair.a.en)} />
               <span className="text-xs text-stone-400">מול</span>
-              <WordButton ex={pair.b} slow={slow} playing={playingKey === `p${pi}b`} onPlay={() => play(`p${pi}b`, pair.b.en)} />
+              <WordButton ex={pair.b} slow={slow} playing={playingKey === `s${sectionIndex}-p${pi}b`} onPlay={() => play(`s${sectionIndex}-p${pi}b`, pair.b.en)} />
               {pair.noteHe && <span className="text-[11px] text-stone-600 dark:text-slate-300">{pair.noteHe}</span>}
             </div>
           ))}
@@ -157,7 +159,7 @@ function LessonView({ lesson, slow, setSlow }: { lesson: PronLesson; slow: boole
         {slow ? 'הקראה איטית: פעילה' : 'הקראה איטית'}
       </button>
       {lesson.sections.map((s, i) => (
-        <SectionView key={i} section={s} slow={slow} playingKey={playingKey} setPlayingKey={setPlayingKey} />
+        <SectionView key={i} sectionIndex={i} section={s} slow={slow} playingKey={playingKey} setPlayingKey={setPlayingKey} />
       ))}
       <section className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-900 dark:bg-rose-950/20">
         <h3 className="flex items-center gap-2 text-base font-bold text-stone-900 dark:text-slate-50">
