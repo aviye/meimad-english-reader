@@ -7,6 +7,7 @@ import {
   BookOpen,
   BookmarkCheck,
   Coffee,
+  GraduationCap,
   HelpCircle,
   Pause,
   Play,
@@ -27,6 +28,7 @@ import { TrackLevelPicker } from './components/TrackLevelPicker';
 import { BeginnerMistakesModal } from './components/BeginnerMistakesModal';
 import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
 import { ModeTabs } from './components/ModeTabs';
+import { PronunciationLessons } from './components/PronunciationLessons';
 import {
   AnswerOutcome,
   CompletionOutcome,
@@ -247,6 +249,7 @@ export default function App() {
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [lessonsOpen, setLessonsOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
   // Word/sentence mistakes review session: ids to go through, most wrong first.
@@ -1202,6 +1205,7 @@ export default function App() {
   // registered once and reads the latest state through a ref, so state
   // changes never stack duplicate listeners.
   const backButtonStateRef = useRef({
+    lessonsOpen,
     resetConfirmOpen,
     settingsOpen,
     mistakesOpen,
@@ -1217,6 +1221,7 @@ export default function App() {
     examIntroOpen,
   });
   backButtonStateRef.current = {
+    lessonsOpen,
     resetConfirmOpen,
     settingsOpen,
     mistakesOpen,
@@ -1237,7 +1242,9 @@ export default function App() {
 
     const listener = CapacitorApp.addListener('backButton', () => {
       const s = backButtonStateRef.current;
-      if (s.resetConfirmOpen) {
+      if (s.lessonsOpen) {
+        window.dispatchEvent(new Event('pron-lessons-back'));
+      } else if (s.resetConfirmOpen) {
         setResetConfirmOpen(false);
       } else if (s.settingsOpen) {
         setSettingsOpen(false);
@@ -1536,6 +1543,20 @@ export default function App() {
               }}
               onOpenStatsModal={() => setStatsOpen(true)}
             />
+
+            {!exam && (
+              <button
+                type="button"
+                data-tour="lessons"
+                onClick={() => setLessonsOpen(true)}
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                aria-label="שיעורי קריאה והגייה"
+                title="שיעורים"
+              >
+                <GraduationCap className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                <span className="hidden md:inline">שיעורים</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1900,6 +1921,8 @@ export default function App() {
         onAccept={() => levelUpTarget && handleLevelUpAccept(levelUpTarget)}
         onDismiss={handleLevelUpDismiss}
       />
+
+      <PronunciationLessons isOpen={lessonsOpen} onClose={() => setLessonsOpen(false)} />
 
       <BeginnerMistakesModal
         isOpen={mistakesOpen && isBeginner}

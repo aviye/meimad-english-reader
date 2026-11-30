@@ -3,6 +3,7 @@ import { ALL_STORIES } from '../src/data/stories';
 import { BEGINNER_WORDS, BEGINNER_SENTENCES, buildWordExercise } from '../src/data/beginner';
 import { SENTENCE_COMPLETIONS } from '../src/data/completions';
 import { LEVEL_LABELS_HE } from '../src/types/story';
+import { PRON_LESSONS, CATEGORIES } from '../src/data/pronunciation';
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -128,6 +129,55 @@ for (const level of Object.keys(LEVEL_LABELS_HE)) {
   }
   console.log(`Words per level: ${[1, 2, 3].map((l) => wordsPerLevel[l]).join(' / ')}`);
   console.log(`Sentences per level: ${[1, 2, 3].map((l) => sentencesPerLevel[l]).join(' / ')}`);
+}
+
+// Pronunciation lessons.
+{
+  const ids = new Set<string>();
+  const cats = new Set(CATEGORIES.map((c) => c.id));
+  let words = 0;
+  let pairs = 0;
+  const perCat: Record<string, number> = {};
+  for (const l of PRON_LESSONS) {
+    const w = `lesson ${l.id}`;
+    if (ids.has(l.id)) err(`${w}: duplicate id`);
+    ids.add(l.id);
+    if (!cats.has(l.categoryId)) err(`${w}: unknown category`);
+    perCat[l.categoryId] = (perCat[l.categoryId] ?? 0) + 1;
+    if (!l.titleHe.trim() || !l.subtitleHe.trim()) err(`${w}: empty title or subtitle`);
+    if (l.sections.length < 2) err(`${w}: needs at least 2 sections`);
+    if (l.mistakesHe.length < 2) err(`${w}: needs at least 2 common mistakes`);
+    const seen = new Set<string>();
+    let lessonWords = 0;
+    // No phonetic (IPA) notation or /slash/ transcriptions: lessons use Hebrew-letter hints only.
+    const IPA = /[ɑɔɜəɪʊʃʒŋɛæʌðθˈː]|(?<![A-Za-z])\/[A-Za-z]{1,6}\/(?![A-Za-z])/;
+    const lessonText = JSON.stringify(l);
+    const bad = lessonText.match(IPA);
+    if (bad) err(`${w}: contains IPA/slash notation "${bad[0]}"`);
+    for (const s of l.sections) {
+      if (!s.headingHe.trim() || s.bodyHe.length === 0 || s.bodyHe.some((t) => !t.trim())) err(`${w}: empty section text`);
+      for (const grp of s.groups ?? []) {
+        if (!grp.labelHe.trim() || grp.items.length < 2) err(`${w} / ${grp.labelHe}: group needs a label and 2+ words`);
+        for (const e of grp.items) {
+          lessonWords++;
+          if (!/^[A-Za-z' .-]+$/.test(e.en)) err(`${w}: spoken text "${e.en}" must be plain English`);
+          const key = e.en.toLowerCase();
+          if (seen.has(key)) warnings.push(`${w}: "${e.en}" is listed twice`);
+          seen.add(key);
+          if (e.split && e.split.replace(/·/g, '').toLowerCase() !== e.en.toLowerCase()) err(`${w}: split "${e.split}" does not match "${e.en}"`);
+        }
+      }
+      for (const pr of s.pairs ?? []) {
+        pairs++;
+        lessonWords += 2;
+        if (!pr.a.en.trim() || !pr.b.en.trim()) err(`${w}: empty pair side`);
+      }
+    }
+    if (lessonWords < 12) err(`${w}: only ${lessonWords} examples (need 12+)`);
+    words += lessonWords;
+  }
+  for (const c of CATEGORIES) if (!perCat[c.id]) err(`category ${c.id} has no lessons`);
+  console.log(`Pronunciation lessons: ${PRON_LESSONS.length} (${CATEGORIES.map((c) => perCat[c.id]).join(' / ')}), ${words} listening examples, ${pairs} contrast pairs`);
 }
 
 for (const w of warnings) console.warn('WARN', w);
