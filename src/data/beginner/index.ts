@@ -1,4 +1,4 @@
-import type { PracticeMode, SentenceCompletion } from '../../types/story';
+import type { BeginnerLevelFilter, PracticeMode, SentenceCompletion } from '../../types/story';
 import { BEGINNER_WORDS } from './words';
 import { BEGINNER_SENTENCES } from './sentences';
 
@@ -11,8 +11,15 @@ export function beginnerIdPrefix(mode: PracticeMode): string | null {
   return mode === 'WORDS' ? WORD_ID_PREFIX : mode === 'SENTENCES' ? SENTENCE_ID_PREFIX : null;
 }
 
-export function beginnerPoolSize(mode: PracticeMode): number {
-  return mode === 'WORDS' ? BEGINNER_WORDS.length : mode === 'SENTENCES' ? BEGINNER_SENTENCES.length : 0;
+/** Ids of the items in a track that belong to the chosen difficulty ('ALL' = every level). */
+export function beginnerPoolIds(mode: PracticeMode, level: BeginnerLevelFilter = 'ALL'): string[] {
+  const items: { id: string; lvl: number }[] =
+    mode === 'WORDS' ? BEGINNER_WORDS : mode === 'SENTENCES' ? BEGINNER_SENTENCES : [];
+  return items.filter((x) => level === 'ALL' || x.lvl === level).map((x) => x.id);
+}
+
+export function beginnerPoolSize(mode: PracticeMode, level: BeginnerLevelFilter = 'ALL'): number {
+  return beginnerPoolIds(mode, level).length;
 }
 
 function pickMany<T>(arr: T[], n: number): T[] {
@@ -29,8 +36,12 @@ export function buildWordExercise(index: number): SentenceCompletion {
   const word = BEGINNER_WORDS[index];
   const sameGroup = BEGINNER_WORDS.filter((x) => x.id !== word.id && x.group === word.group && x.he !== word.he);
   const others = BEGINNER_WORDS.filter((x) => x.group !== word.group && x.he !== word.he);
-  const wrong = pickMany(sameGroup, 3);
-  if (wrong.length < 3) wrong.push(...pickMany(others, 3 - wrong.length));
+  // Wrong meanings of the same difficulty come first, so a basic word is not
+  // surrounded by hard distractors (and the other way around).
+  const closest = <T extends { lvl: number }>(list: T[]): T[] =>
+    pickMany(list, list.length).sort((a, b) => Math.abs(a.lvl - word.lvl) - Math.abs(b.lvl - word.lvl));
+  const wrong = closest(sameGroup).slice(0, 3);
+  if (wrong.length < 3) wrong.push(...closest(others).slice(0, 3 - wrong.length));
   return {
     id: word.id,
     level: 'STARTER',
@@ -64,18 +75,21 @@ export function buildSentenceExercise(index: number): SentenceCompletion {
 export function pickBeginnerExercise(
   mode: PracticeMode,
   seenIds: string[],
-): { exercise: SentenceCompletion; resetSeen: boolean } | null {
-  const size = beginnerPoolSize(mode);
-  if (size === 0) return null;
-  const ids = mode === 'WORDS' ? BEGINNER_WORDS.map((x) => x.id) : BEGINNER_SENTENCES.map((x) => x.id);
+  level: BeginnerLevelFilter = 'ALL',
+): { exercise: SentenceCompletion; resetSeen: boolean; poolIds: string[] } | null {
+  const poolIds = beginnerPoolIds(mode, level);
+  if (poolIds.length === 0) return null;
+  const all = mode === 'WORDS' ? BEGINNER_WORDS.map((x) => x.id) : BEGINNER_SENTENCES.map((x) => x.id);
   const seen = new Set(seenIds);
-  let candidates = ids.map((_, i) => i).filter((i) => !seen.has(ids[i]));
+  let candidates = poolIds.filter((id) => !seen.has(id));
   const resetSeen = candidates.length === 0;
-  if (resetSeen) candidates = ids.map((_, i) => i);
-  const index = candidates[Math.floor(Math.random() * candidates.length)];
+  if (resetSeen) candidates = poolIds;
+  const id = candidates[Math.floor(Math.random() * candidates.length)];
+  const index = all.indexOf(id);
   return {
     exercise: mode === 'WORDS' ? buildWordExercise(index) : buildSentenceExercise(index),
     resetSeen,
+    poolIds,
   };
 }
 

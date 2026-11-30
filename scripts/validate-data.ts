@@ -1,5 +1,6 @@
 // Validates all story data. Run with: npm run validate
 import { ALL_STORIES } from '../src/data/stories';
+import { BEGINNER_WORDS, BEGINNER_SENTENCES } from '../src/data/beginner';
 import { SENTENCE_COMPLETIONS } from '../src/data/completions';
 import { LEVEL_LABELS_HE } from '../src/types/story';
 
@@ -84,6 +85,41 @@ console.log(`Sentence completions: ${SENTENCE_COMPLETIONS.length}`);
 for (const [level, n] of Object.entries(perLevel)) console.log(`  ${level}: ${n}`);
 for (const level of Object.keys(LEVEL_LABELS_HE)) {
   if (!perLevel[level]) err(`no sentence completions for level ${level}`);
+}
+
+// Words and sentences tracks (each item has a difficulty level 1-3)
+{
+  const ids = new Set<string>();
+  const heByGroup = new Set<string>();
+  const wordsPerLevel: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+  for (const w of BEGINNER_WORDS) {
+    const where = `word ${w.id}`;
+    if (ids.has(w.id)) err(`${where}: duplicate id`);
+    ids.add(w.id);
+    if (![1, 2, 3].includes(w.lvl)) err(`${where}: lvl must be 1, 2 or 3`);
+    else wordsPerLevel[w.lvl]++;
+    if (!w.en.trim() || !w.he.trim()) err(`${where}: empty en/he`);
+    const key = `${w.group}|${w.he}`;
+    if (heByGroup.has(key)) err(`${where}: Hebrew meaning "${w.he}" is used twice in group ${w.group}`);
+    heByGroup.add(key);
+  }
+  const sentencesPerLevel: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+  for (const x of BEGINNER_SENTENCES) {
+    const where = `sentence ${x.id}`;
+    if (ids.has(x.id)) err(`${where}: duplicate id`);
+    ids.add(x.id);
+    if (![1, 2, 3].includes(x.lvl)) err(`${where}: lvl must be 1, 2 or 3`);
+    else sentencesPerLevel[x.lvl]++;
+    if (!x.en.includes(x.clue)) err(`${where}: clue "${x.clue}" must appear in the sentence`);
+    const options = [x.answerHe, ...x.wrongHe];
+    if (new Set(options).size !== 4) err(`${where}: duplicate answers`);
+  }
+  for (const lvl of [1, 2, 3]) {
+    if (wordsPerLevel[lvl] < 20) err(`words level ${lvl} has only ${wordsPerLevel[lvl]} items (need 20+)`);
+    if (sentencesPerLevel[lvl] < 10) err(`sentences level ${lvl} has only ${sentencesPerLevel[lvl]} items (need 10+)`);
+  }
+  console.log(`Words per level: ${[1, 2, 3].map((l) => wordsPerLevel[l]).join(' / ')}`);
+  console.log(`Sentences per level: ${[1, 2, 3].map((l) => sentencesPerLevel[l]).join(' / ')}`);
 }
 
 for (const w of warnings) console.warn('WARN', w);

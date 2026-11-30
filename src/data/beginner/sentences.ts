@@ -4,6 +4,8 @@
  * sentence that gives the answer. It is highlighted after the answer, so it
  * must appear in `en` exactly as written there.
  */
+import type { BeginnerLevel } from '../../types/story';
+
 export interface BeginnerSentence {
   /** Stable id, never reuse. */
   id: string;
@@ -16,7 +18,12 @@ export interface BeginnerSentence {
   /** Three wrong answers, in Hebrew. */
   wrongHe: [string, string, string];
   clue: string;
+  /** 1 = very basic, 2 = everyday, 3 = harder. */
+  lvl: BeginnerLevel;
 }
+
+/** Among the first 40 sentences, these are a little longer or use less common words. */
+const LEVEL2_FIRST_40 = new Set([11, 12, 26, 32, 34, 35, 36, 37, 39, 40]);
 
 const s = (
   n: number,
@@ -26,7 +33,8 @@ const s = (
   answerHe: string,
   wrongHe: [string, string, string],
   clue: string,
-): BeginnerSentence => ({ id: `bs_${String(n).padStart(2, '0')}`, en, he, questionHe, answerHe, wrongHe, clue });
+  lvl: BeginnerLevel = LEVEL2_FIRST_40.has(n) ? 2 : 1,
+): BeginnerSentence => ({ id: `bs_${String(n).padStart(2, '0')}`, en, he, questionHe, answerHe, wrongHe, clue, lvl });
 
 export const BEGINNER_SENTENCES: BeginnerSentence[] = [
   s(1, 'The dog is big.', 'הכלב גדול.', 'איך הכלב?', 'גדול', ['קטן', 'עצוב', 'קר'], 'big'),
@@ -69,4 +77,32 @@ export const BEGINNER_SENTENCES: BeginnerSentence[] = [
   s(38, 'He can write.', 'הוא יודע לכתוב.', 'מה הוא יכול לעשות?', 'לכתוב', ['לשחות', 'לקפוץ', 'לשיר'], 'write'),
   s(39, 'The bear is brown.', 'הדוב חום.', 'מה צבע הדוב?', 'חום', ['לבן', 'ירוק', 'אדום'], 'brown'),
   s(40, 'I have five books.', 'יש לי חמישה ספרים.', 'כמה ספרים יש לי?', 'חמישה', ['שניים', 'שלושה', 'ארבעה'], 'five'),
+  // ---- level 2 additions
+  s(41, 'The doctor helps sick people.', 'הרופא עוזר לאנשים חולים.', 'מי עוזר לאנשים חולים?', 'הרופא', ['המורה', 'החקלאי', 'המלך'], 'doctor', 2),
+  s(42, 'My brother plays football.', 'אח שלי משחק כדורגל.', 'מי משחק כדורגל?', 'האח שלי', ['האחות שלי', 'אבא שלי', 'המורה'], 'brother', 2),
+  s(43, 'It is cold in winter.', 'קר בחורף.', 'מתי קר?', 'בחורף', ['בקיץ', 'באביב', 'בחג'], 'winter', 2),
+  s(44, 'The snake is long.', 'הנחש ארוך.', 'איך הנחש?', 'ארוך', ['קצר', 'כבד', 'מתוק'], 'long', 2),
+  s(45, 'I put sugar in my tea.', 'אני שם סוכר בתה.', 'מה אני שם בתה?', 'סוכר', ['מלח', 'חמאה', 'גבינה'], 'sugar', 2),
+  s(46, 'The river is wide.', 'הנהר רחב.', 'איך הנהר?', 'רחב', ['צר', 'יבש', 'קטן'], 'wide', 2),
+  s(47, 'We go to school in the morning.', 'אנחנו הולכים לבית הספר בבוקר.', 'מתי הולכים לבית הספר?', 'בבוקר', ['בערב', 'בלילה', 'אתמול'], 'morning', 2),
+  s(48, 'He is washing the car.', 'הוא שוטף את המכונית.', 'מה הוא עושה?', 'שוטף', ['מבשל', 'מצייר', 'בונה'], 'washing', 2),
+  s(49, 'The soup is hot.', 'המרק חם.', 'איך המרק?', 'חם', ['קר', 'ריק', 'נקי'], 'hot', 2),
+  s(50, 'The snow is white.', 'השלג לבן.', 'מה צבע השלג?', 'לבן', ['סגול', 'ירוק', 'חום'], 'white', 2),
+  s(51, 'Mom cooks soup.', 'אמא מבשלת מרק.', 'מה אמא עושה?', 'מבשלת', ['שוטפת', 'מציירת', 'רוקדת'], 'cooks', 2),
+  s(52, 'I have twenty books.', 'יש לי עשרים ספרים.', 'כמה ספרים יש לי?', 'עשרים', ['עשר', 'מאה', 'שלושים'], 'twenty', 2),
+  // ---- level 3 additions
+  s(53, 'The eagle flies over the mountain.', 'הנשר עף מעל ההר.', 'מה עף מעל ההר?', 'נשר', ['דולפין', 'תנין', 'סנאי'], 'eagle', 3),
+  s(54, 'The brave pilot landed the plane.', 'הטייס האמיץ נחת עם המטוס.', 'איזה טייס?', 'אמיץ', ['עצלן', 'עצבני', 'חלש'], 'brave', 3),
+  s(55, 'Close the window because of the storm.', 'סגור את החלון בגלל הסערה.', 'למה סוגרים את החלון?', 'בגלל הסערה', ['בגלל השלג', 'בגלל החום', 'בגלל הרעש'], 'storm', 3),
+  s(56, 'She forgot her wallet at home.', 'היא שכחה את הארנק בבית.', 'מה היא שכחה?', 'ארנק', ['מפתח', 'כובע', 'תיק'], 'wallet', 3),
+  s(57, 'My neighbor lent me a ladder.', 'השכן שלי השאיל לי סולם.', 'מי השאיל סולם?', 'השכן', ['האורח', 'הזר', 'הגנב'], 'neighbor', 3),
+  s(58, 'This suitcase is too heavy.', 'המזוודה הזאת כבדה מדי.', 'מה הבעיה עם המזוודה?', 'היא כבדה', ['היא קטנה', 'היא ריקה', 'היא ישנה'], 'heavy', 3),
+  s(59, 'The desert is dry and hot.', 'המדבר יבש וחם.', 'איך המדבר?', 'יבש וחם', ['רטוב וקר', 'ירוק וקר', 'קטן ורטוב'], 'dry', 3),
+  s(60, 'He decided to repair the old chair.', 'הוא החליט לתקן את הכיסא הישן.', 'מה הוא החליט?', 'לתקן', ['לקנות', 'למכור', 'לזרוק'], 'repair', 3),
+  s(61, 'Suddenly the lights went out.', 'פתאום האורות כבו.', 'מתי האורות כבו?', 'פתאום', ['תמיד', 'מחר', 'אף פעם'], 'Suddenly', 3),
+  s(62, 'The giraffe is the tallest animal.', 'הג׳ירפה היא החיה הגבוהה ביותר.', 'איזו חיה גבוהה ביותר?', 'הג׳ירפה', ['הפיל', 'הגמל', 'האריה'], 'giraffe', 3),
+  s(63, 'Please explain the answer to me.', 'בבקשה הסבר לי את התשובה.', 'מה מבקשים?', 'להסביר', ['לשכוח', 'להזמין', 'לתקן'], 'explain', 3),
+  s(64, 'We arrived at the beach together.', 'הגענו יחד לחוף.', 'איך הגענו לחוף?', 'יחד', ['לבד', 'באיטיות', 'במהירות'], 'together', 3),
+  s(65, 'He whispered a secret.', 'הוא לחש סוד.', 'מה הוא עשה?', 'לחש', ['צעק', 'צחק', 'שאל'], 'whispered', 3),
+  s(66, 'The ring is very expensive.', 'הטבעת יקרה מאוד.', 'איך הטבעת?', 'יקרה', ['זולה', 'רכה', 'ישנה'], 'expensive', 3),
 ];

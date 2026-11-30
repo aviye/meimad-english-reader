@@ -1,5 +1,7 @@
 import {
+  BeginnerLevelFilter,
   BeginnerMistake,
+  BeginnerTrack,
   DailyProgress,
   ExamResult,
   LevelProgress,
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   soundAndHapticsEnabled: true,
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',
+  beginnerLevels: { WORDS: 'ALL', SENTENCES: 'ALL' },
   timeoutBehavior: 'mistake',
   dailyGoal: 10,
   contentType: 'MIXED',
@@ -152,11 +155,23 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
 };
 
 /** Older saves have only darkMode: keep a chosen dark theme, otherwise follow the phone. */
+function cleanBeginnerLevel(v: unknown): BeginnerLevelFilter {
+  return v === 1 || v === 2 || v === 3 ? v : 'ALL';
+}
+
 function migrateSettings(merged: UserSettings, saved: Partial<UserSettings> | undefined): UserSettings {
+  const savedLevels = (saved?.beginnerLevels ?? {}) as Partial<Record<BeginnerTrack, unknown>>;
+  const withLevels: UserSettings = {
+    ...merged,
+    beginnerLevels: {
+      WORDS: cleanBeginnerLevel(savedLevels.WORDS),
+      SENTENCES: cleanBeginnerLevel(savedLevels.SENTENCES),
+    },
+  };
   if (saved && saved.themeMode === undefined) {
-    return { ...merged, themeMode: saved.darkMode ? 'dark' : 'system' };
+    return { ...withLevels, themeMode: saved.darkMode ? 'dark' : 'system' };
   }
-  return merged;
+  return withLevels;
 }
 
 function loadBeginnerMistakes(raw: unknown): Record<string, BeginnerMistake> {

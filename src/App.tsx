@@ -21,8 +21,9 @@ function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
 import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
-import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolSize, buildBeginnerExerciseById } from './data/beginner';
+import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolIds, beginnerPoolSize, buildBeginnerExerciseById } from './data/beginner';
 import { BeginnerPane } from './components/BeginnerPane';
+import { TrackLevelPicker } from './components/TrackLevelPicker';
 import { BeginnerMistakesModal } from './components/BeginnerMistakesModal';
 import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
 import { ModeTabs } from './components/ModeTabs';
@@ -35,6 +36,9 @@ import {
   PresentedCompletion,
   PracticeMode,
   LevelFilter,
+  BeginnerLevelFilter,
+  BeginnerTrack,
+  BEGINNER_LEVEL_OPTIONS,
   MistakeRecord,
   PresentedStory,
   Story,
@@ -605,7 +609,7 @@ export default function App() {
 
   // After a finished story (or exercise): sometimes serve a sentence-completion
   // exercise instead of the next story.
-  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType; mode?: PracticeMode }) => {
+  const advanceToNext = useCallback((opts?: { level?: LevelFilter; contentType?: ContentType; mode?: PracticeMode; beginnerLevel?: BeginnerLevelFilter }) => {
     const level = opts?.level ?? persisted.settings.selectedLevel;
     // Beginner modes (words / sentences) serve their own items. Exams always use stories.
     const mode: PracticeMode = examRef.current ? 'STORIES' : (opts?.mode ?? persisted.settings.mode);
@@ -635,14 +639,20 @@ export default function App() {
         setReviewUi(null);
         setReviewDone({ started: rv.ids.length });
       }
-      const pick = pickBeginnerExercise(mode, persisted.seenCompletionIds);
+      const track = mode as BeginnerTrack;
+      const pick = pickBeginnerExercise(
+        mode,
+        persisted.seenCompletionIds,
+        opts?.beginnerLevel ?? persisted.settings.beginnerLevels[track]
+      );
       if (pick) {
         stopAudio();
         if (pick.resetSeen) {
-          const prefix = beginnerIdPrefix(mode);
+          // Only this level starts over; other levels keep their seen items.
+          const pool = new Set(pick.poolIds);
           setPersisted((prev) => ({
             ...prev,
-            seenCompletionIds: prev.seenCompletionIds.filter((id) => !prefix || !id.startsWith(prefix)),
+            seenCompletionIds: prev.seenCompletionIds.filter((id) => !pool.has(id)),
           }));
         }
         setIsReviewMode(false);
@@ -693,6 +703,7 @@ export default function App() {
     persisted.seenCompletionIds,
     persisted.settings.contentType,
     persisted.settings.mode,
+    persisted.settings.beginnerLevels,
     persisted.settings.selectedLevel,
     persisted.settings.timerSeconds,
     currentExercise,
@@ -1286,8 +1297,14 @@ export default function App() {
 
   const isBeginner = persisted.settings.mode !== 'STORIES';
   const beginnerPrefix = beginnerIdPrefix(persisted.settings.mode);
+  const beginnerLevelNow: BeginnerLevelFilter = isBeginner
+    ? persisted.settings.beginnerLevels[persisted.settings.mode as BeginnerTrack]
+    : 'ALL';
   const beginnerSeen = beginnerPrefix
-    ? persisted.seenCompletionIds.filter((id) => id.startsWith(beginnerPrefix)).length
+    ? (() => {
+        const pool = new Set(beginnerPoolIds(persisted.settings.mode, beginnerLevelNow));
+        return persisted.seenCompletionIds.filter((id) => pool.has(id)).length;
+      })()
     : 0;
 
   const openBeginnerMistakeList = openBeginnerMistakes(persisted, persisted.settings.mode);
@@ -1306,6 +1323,22 @@ export default function App() {
     setReviewUi(null);
     advanceToNext();
   }, [advanceToNext]);
+
+  const handlePickBeginnerLevel = useCallback(
+    (level: BeginnerLevelFilter) => {
+      const track = persisted.settings.mode as BeginnerTrack;
+      if (persisted.settings.beginnerLevels[track] === level) return;
+      stopAudio();
+      reviewRef.current = null;
+      setReviewUi(null);
+      setPersisted((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, beginnerLevels: { ...prev.settings.beginnerLevels, [track]: level } },
+      }));
+      advanceToNext({ mode: track, beginnerLevel: level });
+    },
+    [persisted.settings.mode, persisted.settings.beginnerLevels, stopAudio, advanceToNext]
+  );
 
   const handleSelectMode = useCallback(
     (m: PracticeMode) => {
@@ -1352,7 +1385,11 @@ export default function App() {
     setRemainingSeconds(persisted.settings.timerSeconds);
     setStoryChangedNotice(true);
     if (persisted.settings.mode !== 'STORIES') {
-      const pick = pickBeginnerExercise(persisted.settings.mode, []);
+      const pick = pickBeginnerExercise(
+        persisted.settings.mode,
+        [],
+        persisted.settings.beginnerLevels[persisted.settings.mode as BeginnerTrack]
+      );
       if (pick) {
         setCurrentExercise(prepareCompletion(pick.exercise));
         setExerciseOutcome({ status: 'unanswered' });
@@ -1589,6 +1626,13 @@ export default function App() {
             progress={persisted.modeProgress}
             onSelect={handleSelectMode}
           />
+          <TrackLevelPicker
+            mode={persisted.settings.mode}
+            beginnerLevel={beginnerLevelNow}
+            storyLevel={persisted.settings.selectedLevel}
+            onBeginnerLevel={handlePickBeginnerLevel}
+            onStoryLevel={(level) => handleUpdateSettings({ selectedLevel: level })}
+          />
         </div>
       )}
 
@@ -1747,9 +1791,13 @@ export default function App() {
         beginner={
           isBeginner
             ? {
-                labelHe: persisted.settings.mode === 'WORDS' ? 'מילים שתרגלת' : 'משפטים שתרגלת',
+                labelHe:
+                  (persisted.settings.mode === 'WORDS' ? 'מילים שתרגלת' : 'משפטים שתרגלת') +
+                  (beginnerLevelNow === 'ALL'
+                    ? ''
+                    : ` (${BEGINNER_LEVEL_OPTIONS.find((o) => o.value === beginnerLevelNow)?.labelHe})`),
                 seen: beginnerSeen,
-                total: beginnerPoolSize(persisted.settings.mode),
+                total: beginnerPoolSize(persisted.settings.mode, beginnerLevelNow),
               }
             : undefined
         }
