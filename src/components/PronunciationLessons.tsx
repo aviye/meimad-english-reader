@@ -36,7 +36,7 @@ const WordButton = ({ ex, slow, playing, onPlay }: { ex: Ex; slow: boolean; play
       {ex.split && <span className="block text-xs text-stone-500 dark:text-slate-400">{ex.split}</span>}
     </span>
     {ex.noteHe && (
-      <span className="ms-1 text-[11px] leading-tight text-stone-600 dark:text-slate-300" dir="auto">
+      <span className="ms-1 text-[11px] leading-tight text-stone-600 dark:text-slate-300" dir="rtl">
         {ex.noteHe}
       </span>
     )}
@@ -71,7 +71,7 @@ function SectionView({ section, slow, playingKey, setPlayingKey }: {
     <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
       <h3 className="text-base font-bold text-stone-900 dark:text-slate-50">{section.headingHe}</h3>
       {section.bodyHe.map((t, i) => (
-        <p key={i} className="text-sm leading-loose text-stone-800 dark:text-slate-200" dir="auto">
+        <p key={i} className="text-sm leading-loose text-stone-800 dark:text-slate-200" dir="rtl">
           {t}
         </p>
       ))}
@@ -81,7 +81,7 @@ function SectionView({ section, slow, playingKey, setPlayingKey }: {
         return (
           <div key={gi} className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-teal-800 dark:text-teal-300" dir="auto">
+              <p className="text-xs font-bold text-teal-800 dark:text-teal-300" dir="rtl">
                 {grp.labelHe}
               </p>
               <button
@@ -124,7 +124,7 @@ function SectionView({ section, slow, playingKey, setPlayingKey }: {
       {section.tipHe && (
         <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-stone-800 dark:bg-amber-950/30 dark:text-slate-200">
           <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-          <span dir="auto">{section.tipHe}</span>
+          <span dir="rtl">{section.tipHe}</span>
         </div>
       )}
     </section>
@@ -136,10 +136,10 @@ function LessonView({ lesson, slow, setSlow }: { lesson: PronLesson; slow: boole
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-bold text-stone-900 dark:text-slate-50" dir="auto">
+        <h2 className="text-xl font-bold text-stone-900 dark:text-slate-50" dir="rtl">
           {lesson.titleHe}
         </h2>
-        <p className="mt-1 text-sm text-stone-600 dark:text-slate-300" dir="auto">
+        <p className="mt-1 text-sm text-stone-600 dark:text-slate-300" dir="rtl">
           {lesson.subtitleHe}
         </p>
       </div>
@@ -166,7 +166,7 @@ function LessonView({ lesson, slow, setSlow }: { lesson: PronLesson; slow: boole
         </h3>
         <ul className="space-y-1.5">
           {lesson.mistakesHe.map((m, i) => (
-            <li key={i} className="text-sm leading-relaxed text-stone-800 dark:text-slate-200" dir="auto">
+            <li key={i} className="text-sm leading-relaxed text-stone-800 dark:text-slate-200" dir="rtl">
               • {m}
             </li>
           ))}
@@ -229,6 +229,7 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
       aria-modal="true"
       aria-label="שיעורי קריאה והגייה"
       data-pron-lessons="open"
+      dir="rtl"
       className="fixed inset-0 z-[65] flex flex-col bg-[#FAF9F5] dark:bg-slate-950"
     >
       <header className="flex items-center gap-3 border-b border-stone-200 px-4 py-3 dark:border-slate-800">

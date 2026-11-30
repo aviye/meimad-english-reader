@@ -32,7 +32,7 @@ export interface PronLesson {
 }
 
 export const CATEGORIES: { id: CategoryId; titleHe: string; subtitleHe: string }[] = [
-  { id: 'letters', titleHe: 'כללי אותיות וצלילים', subtitleHe: 'C ו-G, Y בסוף מילה, Magic E, Bossy R ומשפחות מילים' },
+  { id: 'letters', titleHe: 'כללי אותיות וצלילים', subtitleHe: 'C ו-G, Y בסוף מילה, Magic E, Bossy R, צמדי אותיות ומשפחות מילים' },
   { id: 'endings', titleHe: 'סיומות והגייה', subtitleHe: 's כ-/s/ או /z/, סיומת ed, תחיליות וסיומות' },
   { id: 'advanced', titleHe: 'קריאה מתקדמת', subtitleHe: 'אותיות שותקות, הברות, מילים מחוברות, דגש והגייה טבעית' },
 ];

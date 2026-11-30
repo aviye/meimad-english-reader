@@ -5,30 +5,30 @@ export const ADVANCED_LESSONS: PronLesson[] = [
     id: 'silent-letters',
     categoryId: 'advanced',
     titleHe: 'אותיות שותקות: gh ו-ough ועוד',
-    subtitleHe: 'gh שותקת או /f/, ו-ough שנקרא בשבע דרכים.',
+    subtitleHe: 'gh שותקת או "פ", ו-ough שנקרא בשבע דרכים.',
     sections: [
       {
-        headingHe: 'gh: שותקת או /f/',
+        headingHe: 'gh: שותקת או "פ"',
         bodyHe: [
-          'הצירוף gh הוא מקור לבלבול גדול. ברוב המילים הוא שותק לגמרי: night, high, eight. בכמה מילים נפוצות הוא נשמע /f/: laugh, enough, cough.',
-          'כלל עזר: בצירוף igh ה-gh תמיד שותקת וה-i נשמעת /aɪ/ (night, light, high). כשיש gh אחרי au או ou (laugh, daughter, enough) אין כלל, וצריך לשמוע כל מילה.',
+          'הצירוף gh הוא מקור לבלבול גדול. ברוב המילים הוא שותק לגמרי: night, high, eight. בכמה מילים נפוצות הוא נשמע "פ": laugh, enough, cough.',
+          'כלל עזר: בצירוף igh ה-gh תמיד שותקת וה-i נשמעת "אַי" (night, light, high). כשיש gh אחרי au או ou (laugh, daughter, enough) אין כלל, וצריך לשמוע כל מילה.',
         ],
         groups: [
           g('gh שותקת', 'night; high; eight; light; daughter; neighbor; weigh; sigh'),
-          g('gh = /f/', 'laugh; enough; cough; rough; tough; laughter'),
+          g('gh = "פ"', 'laugh; enough; cough; rough; tough; laughter'),
         ],
       },
       {
         headingHe: 'ough: צירוף אחד, הרבה צלילים',
         bodyHe: ['ough הוא הצירוף הכי לא עקבי באנגלית. אין כלל, וצריך להכיר כל מילה. הנה השימושיים:'],
         groups: [
-          g('/oʊ/', 'though; dough; although'),
-          g('/uː/', 'through; throughout'),
-          g('/ɔː/', 'thought; bought; brought; fought; ought'),
-          g('/ʌf/', 'enough; rough; tough'),
-          g('/ɔːf/', 'cough; trough'),
-          g('/aʊ/', 'bough; plough'),
-          g('/ə/', 'thorough; borough'),
+          g('ough = "אוֹ"', 'though; dough; although'),
+          g('ough = "אוּ"', 'through; throughout'),
+          g('ough = "אוֹ" (קצר)', 'thought; bought; brought; fought; ought'),
+          g('ough = "אָף"', 'enough; rough; tough'),
+          g('ough = "אוֹף"', 'cough; trough'),
+          g('ough = "אַו"', 'bough; plough'),
+          g('ough = "אְ" חלשה', 'thorough; borough'),
         ],
       },
       {
@@ -41,7 +41,7 @@ export const ADVANCED_LESSONS: PronLesson[] = [
           g('st / ft לפני en או le = t שותקת', 'listen; castle; whistle; often; fasten'),
           g('h שותקת', 'hour; honest; honor; heir'),
           g('l שותקת לפני k, m, f', 'talk; walk; half; calm; palm'),
-          g('אות בודדת', 'island=/ˈaɪlənd/, s שותקת; answer=/ˈænsər/, w שותקת; Wednesday=/ˈwenzdeɪ/, d שותקת; psychology=/saɪˈkɑːlədʒi/, p שותקת'),
+          g('אות בודדת', 'island="אַיילנד", s שותקת; answer="אֶנסר", w שותקת; Wednesday="וֶנזדיי", d שותקת; psychology="סייקולוג׳י", p שותקת'),
         ],
       },
     ],
@@ -220,11 +220,11 @@ export const ADVANCED_LESSONS: PronLesson[] = [
         headingHe: 'מילים שההגייה שלהן תלויה בהקשר',
         bodyHe: [
           'ב-homograph הכתיב זהה אבל ההגייה והמשמעות שונות. ההקשר, ולרוב סוג המילה (פועל או שם עצם), קובעים.',
-          'read נשמעת /riːd/ בהווה ו-/red/ בעבר. live נשמעת /lɪv/ כפועל ("לחיות") ו-/laɪv/ כתואר ("חי", "בשידור חי"). record היא שם עצם עם דגש על ההברה הראשונה (REcord = תקליט, שיא), ופועל עם דגש על השנייה (reCORD = להקליט).',
+          'read נשמעת "ריד" בהווה ו-"רֶד" בעבר. live נשמעת "ליב" כפועל ("לחיות") ו-"לַיב" כתואר ("חי", "בשידור חי"). record היא שם עצם עם דגש על ההברה הראשונה (REcord = תקליט, שיא), ופועל עם דגש על השנייה (reCORD = להקליט).',
         ],
         pairs: [
-          p('I read every day.=הווה /riːd/', 'I read that book yesterday.=עבר /red/'),
-          p('We live in Haifa.=לחיות /lɪv/', 'It is a live concert.=שידור חי /laɪv/'),
+          p('I read every day.=הווה "ריד"', 'I read that book yesterday.=עבר "רֶד"'),
+          p('We live in Haifa.=לחיות "ליב"', 'It is a live concert.=שידור חי "לַיב"'),
           p('Please record the song.=פועל reCORD', 'It is a world record.=שם עצם REcord'),
         ],
       },
@@ -232,25 +232,25 @@ export const ADVANCED_LESSONS: PronLesson[] = [
         headingHe: 'עוד זוגות נפוצים',
         bodyHe: ['שמע את שתי ההגיות של כל מילה, ונסה להבין מה המשפט מכוון אליו:'],
         pairs: [
-          p('A tear ran down her cheek.=דמעה /tɪr/', 'Do not tear the paper.=לקרוע /ter/'),
-          p('The wind is strong today.=רוח /wɪnd/', 'Wind the clock every week.=לכוון /waɪnd/'),
-          p('He is the lead singer.=ראשי /liːd/', 'The pipe is made of lead.=עופרת /led/'),
-          p('Please close the door.=לסגור /kloʊz/', 'She lives close to school.=קרוב /kloʊs/'),
-          p('I use a pen.=פועל /juːz/', 'What is the use of this?=שם עצם /juːs/'),
-          p('Take a bow.=קידה /baʊ/', 'She tied a bow.=פפיון /boʊ/'),
+          p('A tear ran down her cheek.=דמעה "טִיר"', 'Do not tear the paper.=לקרוע "טֶר"'),
+          p('The wind is strong today.=רוח "וִינד"', 'Wind the clock every week.=לכוון "ווַיינד"'),
+          p('He is the lead singer.=ראשי "ליד"', 'The pipe is made of lead.=עופרת "לֶד"'),
+          p('Please close the door.=לסגור "קלוֹז"', 'She lives close to school.=קרוב "קלוֹס"'),
+          p('I use a pen.=פועל "יוּז"', 'What is the use of this?=שם עצם "יוּס"'),
+          p('Take a bow.=קידה "באו"', 'She tied a bow.=פפיון "בּוֹ"'),
         ],
         tipHe: 'הערה: ההקראה היא של קול המכשיר, ולפעמים הוא בוחר את ההגייה הלא נכונה. אם אתה שומע משהו שנשמע לא מתאים להקשר, זה כנראה טעות של הקול ולא שלך.',
       },
       {
         headingHe: 'איך מבחינים',
         bodyHe: [
-          'שאל קודם: האם המילה כאן פועל או שם עצם או תואר? ואם זה פועל, באיזה זמן? ואז בחר את ההגייה. אם הפועל הוא read והמשפט בעבר, בחר /red/. כשיש מילות זמן כמו yesterday, last week או ago זה רמז.',
+          'שאל קודם: האם המילה כאן פועל או שם עצם או תואר? ואם זה פועל, באיזה זמן? ואז בחר את ההגייה. אם הפועל הוא read והמשפט בעבר, בחר "רֶד". כשיש מילות זמן כמו yesterday, last week או ago זה רמז.',
         ],
       },
     ],
     mistakesHe: [
-      'לקרוא read תמיד /riːd/, גם כשמדובר בעבר.',
-      'לקרוא live תמיד /lɪv/: ב-live music זו /laɪv/.',
+      'לקרוא read תמיד "ריד", גם כשמדובר בעבר.',
+      'לקרוא live תמיד "ליב": ב-live music זו "לַיב".',
       'לשים דגש לא נכון ב-record, present, object.',
     ],
   },
@@ -288,8 +288,8 @@ export const ADVANCED_LESSONS: PronLesson[] = [
       {
         headingHe: 'ההגייה',
         bodyHe: [
-          'ברוב ה-contractions יש בהן הברה אחת: he\'s /hiːz/, they\'re /ðer/ (כמו there), we\'ll /wiːl/ (כמו wheel), I\'ll /aɪl/ (כמו aisle).',
-          'כשמצטרף not, ההגייה משתנה: don\'t /doʊnt/, can\'t /kænt/, wouldn\'t /ˈwʊdnt/ (שתי הברות).',
+          'ברוב ה-contractions יש בהן הברה אחת: he\'s "היז", they\'re "דֶר" (כמו there), we\'ll "ויל" (כמו wheel), I\'ll "אַייל" (כמו aisle).',
+          'כשמצטרף not, ההגייה משתנה: don\'t "דוֹנט", can\'t "קֶנט", wouldn\'t "וּדנט" (שתי הברות).',
           'שים לב לשלושה זוגות שנשמעים אותו דבר ונכתבים אחרת: they\'re / their / there, you\'re / your, it\'s / its.',
         ],
         pairs: [
@@ -354,22 +354,22 @@ export const ADVANCED_LESSONS: PronLesson[] = [
   {
     id: 'schwa',
     categoryId: 'advanced',
-    titleHe: 'Schwa (ə): הצליל הנפוץ ביותר',
+    titleHe: 'Schwa: הצליל הנפוץ ביותר',
     subtitleHe: 'תנועה חלשה וניטרלית בהברה לא מודגשת.',
     sections: [
       {
         headingHe: 'מה זה',
         bodyHe: [
-          'schwa (/ə/) הוא צליל תנועה קצר, חלש וניטרלי, כמו "אְ" קצרצרה. הוא הצליל הנפוץ ביותר באנגלית, כי כמעט כל תנועה בהברה לא מודגשת הופכת אליו.',
+          'schwa הוא צליל תנועה קצר, חלש וניטרלי, כמו "אְ" קצרצרה שכמעט לא שומעים. הוא הצליל הנפוץ ביותר באנגלית, כי כמעט כל תנועה בהברה לא מודגשת הופכת אליו.',
           'הוא יכול להיכתב בכל אות תנועה: a ב-about, e ב-problem, i ב-family, o ב-lemon, u ב-support. לכן אי אפשר לדעת אותו לפי הכתיב, אלא לפי הדגש: כל מה שלא מודגש נוטה להיות schwa.',
         ],
         groups: [
-          g('schwa בהברות לא מודגשות', 'about=/əˈbaʊt/; banana=/bəˈnænə/; family=/ˈfæməli/; problem=/ˈprɑːbləm/; lemon=/ˈlemən/; support=/səˈpɔːrt/; teacher=/ˈtiːtʃər/; today=/təˈdeɪ/'),
+          g('schwa בהברות לא מודגשות', 'about="אבָּאוּט"; banana="בנֶנה"; family="פֶמלי"; problem="פְּרָבלם"; lemon="לֶמן"; support="סְפּוֹרט"; teacher="טיצ׳ר"; today="טוּדֵי"'),
         ],
       },
       {
         headingHe: 'מילות תפקיד נחלשות',
-        bodyHe: ['גם מילים קצרות כמו the, a, of, to, and, for מקבלות schwa כשאינן מודגשות. אומרים a cup of tea כ-"אַ קַפּ עֶוּ טי" (/ə kʌp əv tiː/).'],
+        bodyHe: ['גם מילים קצרות כמו the, a, of, to, and, for מקבלות schwa כשאינן מודגשות. אומרים a cup of tea כ-"אַ קַפּ עֶוּ טי".'],
         groups: [
           g('מילות תפקיד בדיבור טבעי', 'a cup of tea; a lot of people; bread and butter; time to go; for a minute; the end'),
         ],
@@ -400,7 +400,7 @@ export const ADVANCED_LESSONS: PronLesson[] = [
       {
         headingHe: 'חיבור עיצור לתנועה',
         bodyHe: [
-          'כשמילה נגמרת בעיצור והבאה אחריה מתחילה בתנועה, העיצור "עובר" להתחלת המילה הבאה. an apple נשמע /ə-næpəl/ ולא /æn æpəl/. pick it up נשמע pi-ki-tup.',
+          'כשמילה נגמרת בעיצור והבאה אחריה מתחילה בתנועה, העיצור "עובר" להתחלת המילה הבאה. an apple נשמע "אַ-נאפל" ולא "אֶן אֶפּל". pick it up נשמע pi-ki-tup (פי-קי-טאפּ).',
           'זו הסיבה שלפעמים קשה לשמוע איפה מילה אחת נגמרת והבאה מתחילה. כדי להבין, חפש את המילים ולא את הצלילים.',
         ],
         groups: [
@@ -409,7 +409,7 @@ export const ADVANCED_LESSONS: PronLesson[] = [
       },
       {
         headingHe: 'צלילי מעבר בין תנועות',
-        bodyHe: ['כשמילה נגמרת בתנועה והבאה מתחילה בתנועה, מוסיפים צליל זעיר של מעבר: /j/ אחרי צלילים כמו i ו-ay, ו-/w/ אחרי צלילים כמו o ו-u. I am נשמע "אַי-י-אם", go on נשמע "גו-ו-אן".'],
+        bodyHe: ['כשמילה נגמרת בתנועה והבאה מתחילה בתנועה, מוסיפים צליל זעיר של מעבר: "י" אחרי צלילים כמו i ו-ay, ו-"W" (כמו "ו" קצרה) אחרי צלילים כמו o ו-u. I am נשמע "אַי-י-אם", go on נשמע "גו-ו-אן".'],
         groups: [
           g('חיבור תנועות', 'I am; she is; go on; do it; so I; two of us'),
         ],
@@ -417,7 +417,7 @@ export const ADVANCED_LESSONS: PronLesson[] = [
       {
         headingHe: 'צלילים שנבלעים או מתמזגים',
         bodyHe: [
-          'בדיבור מהיר צלילים נבלעים: next day נשמע "נֶקס דיי", לא "נקסט". וצלילים מתמזגים: did you נשמע "דִיג\'ו", want to ← wanna, going to ← gonna, got to ← gotta, let me ← lemme.',
+          'בדיבור מהיר צלילים נבלעים: next day נשמע "נֶקס דיי", לא "נקסט". וצלילים מתמזגים: did you נשמע "דִיג׳ו", want to ← wanna, going to ← gonna, got to ← gotta, let me ← lemme.',
           'wanna, gonna ו-gotta הן צורות מדוברות. לא כותבים אותן בכתיבה רשמית, אבל חשוב להכיר אותן כדי להבין סרטים, שירים ושיחות.',
         ],
         groups: [

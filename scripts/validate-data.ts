@@ -149,6 +149,11 @@ for (const level of Object.keys(LEVEL_LABELS_HE)) {
     if (l.mistakesHe.length < 2) err(`${w}: needs at least 2 common mistakes`);
     const seen = new Set<string>();
     let lessonWords = 0;
+    // No phonetic (IPA) notation or /slash/ transcriptions: lessons use Hebrew-letter hints only.
+    const IPA = /[ɑɔɜəɪʊʃʒŋɛæʌðθˈː]|(?<![A-Za-z])\/[A-Za-z]{1,6}\/(?![A-Za-z])/;
+    const lessonText = JSON.stringify(l);
+    const bad = lessonText.match(IPA);
+    if (bad) err(`${w}: contains IPA/slash notation "${bad[0]}"`);
     for (const s of l.sections) {
       if (!s.headingHe.trim() || s.bodyHe.length === 0 || s.bodyHe.some((t) => !t.trim())) err(`${w}: empty section text`);
       for (const grp of s.groups ?? []) {
