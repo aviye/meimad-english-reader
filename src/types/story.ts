@@ -1,6 +1,24 @@
 export type StoryLevel = 'STARTER' | 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
 export type PracticeMode = 'WORDS' | 'SENTENCES' | 'STORIES';
 export type LevelFilter = 'ALL' | StoryLevel;
+/** Difficulty inside the words and sentences tracks: 1 very basic, 2 everyday, 3 harder. */
+export type BeginnerLevel = 1 | 2 | 3;
+export type BeginnerLevelFilter = 'ALL' | BeginnerLevel;
+export type BeginnerTrack = 'WORDS' | 'SENTENCES';
+export const BEGINNER_LEVEL_OPTIONS: { value: BeginnerLevelFilter; labelHe: string }[] = [
+  { value: 'ALL', labelHe: 'הכל' },
+  { value: 1, labelHe: 'בסיסי' },
+  { value: 2, labelHe: 'בינוני' },
+  { value: 3, labelHe: 'מתקדם' },
+];
+/** Short labels for the story-level chips (same levels as the settings list). */
+export const STORY_LEVEL_CHIPS: { value: LevelFilter; labelHe: string }[] = [
+  { value: 'ALL', labelHe: 'הכל' },
+  { value: 'STARTER', labelHe: 'קצרים' },
+  { value: 'BASIC', labelHe: 'קלים מאוד' },
+  { value: 'INTERMEDIATE', labelHe: 'קלים' },
+  { value: 'ADVANCED', labelHe: 'רגיל' },
+];
 
 export interface WordBankItem {
   en: string;
@@ -100,6 +118,8 @@ export interface UserSettings {
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;
+  /** Difficulty chosen separately for the words and the sentences track. */
+  beginnerLevels: Record<BeginnerTrack, BeginnerLevelFilter>;
   /** What happens to an unanswered question when the story timer runs out. */
   timeoutBehavior: TimeoutBehavior;
   /** Daily goal in answered questions. 0 = no daily goal. */
