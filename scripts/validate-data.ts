@@ -1,6 +1,6 @@
 // Validates all story data. Run with: npm run validate
 import { ALL_STORIES } from '../src/data/stories';
-import { BEGINNER_WORDS, BEGINNER_SENTENCES } from '../src/data/beginner';
+import { BEGINNER_WORDS, BEGINNER_SENTENCES, buildWordExercise } from '../src/data/beginner';
 import { SENTENCE_COMPLETIONS } from '../src/data/completions';
 import { LEVEL_LABELS_HE } from '../src/types/story';
 
@@ -115,8 +115,16 @@ for (const level of Object.keys(LEVEL_LABELS_HE)) {
     if (new Set(options).size !== 4) err(`${where}: duplicate answers`);
   }
   for (const lvl of [1, 2, 3]) {
-    if (wordsPerLevel[lvl] < 20) err(`words level ${lvl} has only ${wordsPerLevel[lvl]} items (need 20+)`);
-    if (sentencesPerLevel[lvl] < 10) err(`sentences level ${lvl} has only ${sentencesPerLevel[lvl]} items (need 10+)`);
+    if (wordsPerLevel[lvl] < 300) err(`words level ${lvl} has only ${wordsPerLevel[lvl]} items (need 300+)`);
+    if (sentencesPerLevel[lvl] < 60) err(`sentences level ${lvl} has only ${sentencesPerLevel[lvl]} items (need 60+)`);
+  }
+  if (BEGINNER_WORDS.length < 1000) err(`only ${BEGINNER_WORDS.length} words (need 1000+)`);
+  if (BEGINNER_SENTENCES.length < 200) err(`only ${BEGINNER_SENTENCES.length} sentences (need 200+)`);
+  // Every word must be able to build a clean question: 4 different options, the right one first.
+  for (const w of BEGINNER_WORDS) {
+    const e = buildWordExercise(BEGINNER_WORDS.indexOf(w));
+    if (new Set(e.options).size !== 4) err(`word ${w.id}: could not build 4 different options`);
+    if (e.options[0] !== w.he) err(`word ${w.id}: correct option must be first`);
   }
   console.log(`Words per level: ${[1, 2, 3].map((l) => wordsPerLevel[l]).join(' / ')}`);
   console.log(`Sentences per level: ${[1, 2, 3].map((l) => sentencesPerLevel[l]).join(' / ')}`);

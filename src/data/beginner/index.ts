@@ -1,5 +1,6 @@
 import type { BeginnerLevelFilter, PracticeMode, SentenceCompletion } from '../../types/story';
 import { BEGINNER_WORDS } from './words';
+import { areTooSimilar } from './synonyms';
 import { BEGINNER_SENTENCES } from './sentences';
 
 export { BEGINNER_WORDS, BEGINNER_SENTENCES };
@@ -34,8 +35,8 @@ function pickMany<T>(arr: T[], n: number): T[] {
 /** Wrong meanings: same group first, then any other word. Never a duplicate of the right one. */
 export function buildWordExercise(index: number): SentenceCompletion {
   const word = BEGINNER_WORDS[index];
-  const sameGroup = BEGINNER_WORDS.filter((x) => x.id !== word.id && x.group === word.group && x.he !== word.he);
-  const others = BEGINNER_WORDS.filter((x) => x.group !== word.group && x.he !== word.he);
+  const sameGroup = BEGINNER_WORDS.filter((x) => x.id !== word.id && x.group === word.group && x.he !== word.he && !areTooSimilar(word.en, x.en));
+  const others = BEGINNER_WORDS.filter((x) => x.group !== word.group && x.he !== word.he && !areTooSimilar(word.en, x.en));
   // Wrong meanings of the same difficulty come first, so a basic word is not
   // surrounded by hard distractors (and the other way around).
   const closest = <T extends { lvl: number }>(list: T[]): T[] =>

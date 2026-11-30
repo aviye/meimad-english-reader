@@ -8,6 +8,9 @@
  * 1 very basic, 2 everyday, 3 harder. New words go to the end, under their level.
  */
 import type { BeginnerLevel } from '../../types/story';
+import { LEVEL1_SPECS } from './wordsLevel1';
+import { LEVEL2_SPECS } from './wordsLevel2';
+import { LEVEL3_SPECS } from './wordsLevel3';
 
 export type WordGroup =
   | 'animals'
@@ -19,7 +22,26 @@ export type WordGroup =
   | 'numbers'
   | 'describing'
   | 'actions'
-  | 'other';
+  | 'other'
+  | 'body'
+  | 'clothes'
+  | 'home'
+  | 'places'
+  | 'school'
+  | 'feelings'
+  | 'jobs'
+  | 'transport'
+  | 'time'
+  | 'weather'
+  | 'sports'
+  | 'music'
+  | 'money'
+  | 'tech'
+  | 'society'
+  | 'health';
+
+/** Bulk entry: a group and "english|hebrew;english|hebrew" pairs. */
+export type WordSpec = [WordGroup, string];
 
 export interface BeginnerWord {
   /** Stable id, never reuse. */
@@ -228,3 +250,16 @@ export const BEGINNER_WORDS: BeginnerWord[] = [
   w('instead', 'במקום', 'other', 3), w('already', 'כבר', 'other', 3), w('usually', 'בדרך כלל', 'other', 3),
   w('however', 'אולם', 'other', 3), w('during', 'במהלך', 'other', 3), w('between', 'בין', 'other', 3),
 ];
+
+function expand(specs: WordSpec[], lvl: BeginnerLevel): BeginnerWord[] {
+  const out: BeginnerWord[] = [];
+  for (const [group, list] of specs) {
+    for (const pair of list.split(';')) {
+      const [en, he] = pair.split('|');
+      out.push(w(en.trim(), he.trim(), group, lvl));
+    }
+  }
+  return out;
+}
+
+BEGINNER_WORDS.push(...expand(LEVEL1_SPECS, 1), ...expand(LEVEL2_SPECS, 2), ...expand(LEVEL3_SPECS, 3));
