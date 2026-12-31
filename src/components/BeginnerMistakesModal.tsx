@@ -1,4 +1,5 @@
-import { CheckCircle2, Play, X } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, Eye, EyeOff, Play, X } from 'lucide-react';
 import { BeginnerMistake, PracticeMode } from '../types/story';
 import { BEGINNER_MASTERY_CORRECT } from '../utils/progress';
 import { beginnerItemLabel } from '../data/beginner';
@@ -12,13 +13,20 @@ interface Props {
   onStartReview: () => void;
 }
 
-/** Open mistakes for words or sentences, most wrong first, with a button that starts a review session. */
+/** Open mistakes for words or sentences, most wrong first, with hidden translations to avoid spoilers. */
 export function BeginnerMistakesModal({ isOpen, mode, mistakes, mastered, onClose, onStartReview }: Props) {
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [showAll, setShowAll] = useState(false);
+
   if (!isOpen) return null;
   const noun = mode === 'WORDS' ? 'מילים' : 'משפטים';
   const items = mistakes
     .map((m) => ({ m, label: beginnerItemLabel(m.id) }))
     .filter((x): x is { m: BeginnerMistake; label: { en: string; he: string } } => x.label !== null);
+
+  const toggleReveal = (id: string) =>
+    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
@@ -66,33 +74,57 @@ export function BeginnerMistakesModal({ isOpen, mode, mistakes, mastered, onClos
           </div>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={onStartReview}
-              className="mt-4 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white hover:bg-teal-800"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              <span>התחל חזרה ({items.length})</span>
-            </button>
+            <div className="mt-4 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onStartReview}
+                className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white hover:bg-teal-800"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>התחל חזרה ({items.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAll((s) => !s)}
+                aria-pressed={showAll}
+                className="inline-flex min-h-[48px] shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                title={showAll ? 'הסתר את כל הפירושים' : 'הצג את כל הפירושים'}
+              >
+                {showAll ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             <ul className="mt-3 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950/60">
-              {items.map(({ m, label }) => (
-                <li key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <p dir="ltr" lang="en" className="truncate text-left text-base font-bold text-stone-900 dark:text-slate-100">
-                      {label.en}
-                    </p>
-                    <p className="truncate text-xs text-stone-500 dark:text-slate-400">{label.he}</p>
-                  </div>
-                  <div className="shrink-0 text-left text-xs text-stone-600 dark:text-slate-300">
-                    <p>
-                      טעויות: <span className="font-num font-bold">{m.wrongCount}</span>
-                    </p>
-                    <p>
-                      שליטה: <span className="font-num">{m.consecutiveCorrect}/{BEGINNER_MASTERY_CORRECT}</span>
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {items.map(({ m, label }) => {
+                const visible = showAll || Boolean(revealedIds[m.id]);
+                return (
+                  <li key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p dir="ltr" lang="en" className="truncate text-left text-base font-bold text-stone-900 dark:text-slate-100">
+                        {label.en}
+                      </p>
+                      {visible ? (
+                        <p className="truncate text-xs text-stone-600 dark:text-slate-300">{label.he}</p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleReveal(m.id)}
+                          className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer dark:text-teal-400"
+                        >
+                          הצג פירוש
+                        </button>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-left text-xs text-stone-600 dark:text-slate-300">
+                      <p>
+                        טעויות: <span className="font-num font-bold">{m.wrongCount}</span>
+                      </p>
+                      <p>
+                        שליטה: <span className="font-num">{m.consecutiveCorrect}/{BEGINNER_MASTERY_CORRECT}</span>
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

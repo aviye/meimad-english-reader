@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, Lightbulb, PenLine } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Lightbulb, PenLine, Turtle, Volume2 } from 'lucide-react';
 import {
   CompletionOutcome,
   LEVEL_LABELS_HE,
@@ -9,6 +9,11 @@ interface CompletionPaneProps {
   exercise: PresentedCompletion;
   outcome: CompletionOutcome;
   fontScale: number;
+  inlineSlow: boolean;
+  reviewLabel?: string;
+  onExitReview?: () => void;
+  onToggleSlow: () => void;
+  onSpeak: (text: string) => void;
   onSelectOption: (idx: number) => void;
   onContinue: () => void;
 }
@@ -19,6 +24,11 @@ export function CompletionPane({
   exercise,
   outcome,
   fontScale,
+  inlineSlow,
+  reviewLabel,
+  onExitReview,
+  onToggleSlow,
+  onSpeak,
   onSelectOption,
   onContinue,
 }: CompletionPaneProps) {
@@ -27,15 +37,53 @@ export function CompletionPane({
   const filledWord = answered ? exercise.options[exercise.correctIndex] : null;
   const sentenceSize = Math.round(22 * fontScale);
   const optionSize = Math.round(16 * fontScale);
+  const spokenText = filledWord
+    ? exercise.sentence.replace('___', filledWord)
+    : exercise.sentence.replace('___', 'blank');
 
   return (
     <section className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+      {reviewLabel && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>{reviewLabel}</span>
+          {onExitReview && (
+            <button type="button" onClick={onExitReview} className="min-h-[32px] cursor-pointer px-2 underline">
+              סיום החזרה
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-stone-500 dark:text-slate-400">
         <span className="inline-flex items-center gap-1.5 text-teal-700 dark:text-teal-400">
           <PenLine className="h-4 w-4" />
           השלמת משפט
         </span>
-        <span>{LEVEL_LABELS_HE[exercise.level]}</span>
+        <div className="flex items-center gap-1.5">
+          <span>{LEVEL_LABELS_HE[exercise.level]}</span>
+          <button
+            type="button"
+            onClick={onToggleSlow}
+            aria-pressed={inlineSlow}
+            aria-label={inlineSlow ? 'הקראה איטית פעילה' : 'הפעל הקראה איטית'}
+            title={inlineSlow ? 'איטי (0.7x) פעיל' : 'הקראה איטית'}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border cursor-pointer ${
+              inlineSlow
+                ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                : 'border-stone-300 bg-white text-stone-600 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            <Turtle className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSpeak(spokenText)}
+            aria-label="השמע משפט"
+            title="השמע משפט"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-stone-300 bg-white text-teal-700 hover:border-teal-600 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300"
+          >
+            <Volume2 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       <p className="mt-1 text-xs text-stone-500 dark:text-slate-400">
         בחר את המילה שמתאימה למקום הריק

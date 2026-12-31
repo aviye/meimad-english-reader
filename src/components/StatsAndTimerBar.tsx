@@ -1,6 +1,3 @@
-import { ActivityCard } from './ProgressWidgets';
-import { ACCURACY_TIP, InfoTip } from './InfoTip';
-import { ProgressHistory } from './ProgressWidgets';
 import { useRef, useState } from 'react';
 import {
   BookOpen,
@@ -9,17 +6,26 @@ import {
   Flame,
   Loader2,
   Pause,
-  Share2,
   PenLine,
+  Share2,
   Target,
   Trophy,
   X,
 } from 'lucide-react';
-import html2canvas from 'html2canvas-pro';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { ExamResult, UserStats } from '../types/story';
+import {
+  BeginnerLevel,
+  BeginnerTrack,
+  BucketStats,
+  ExamResult,
+  PracticeMode,
+  StoryLevel,
+  UserStats,
+} from '../types/story';
+import { ActivityCard, AnalyticsCard, ProgressHistory } from './ProgressWidgets';
+import { ACCURACY_TIP, InfoTip } from './InfoTip';
 
 /** The timer is "low" in the last quarter, but never more than 60 seconds and at least 15. */
 export function isTimerLow(remaining: number, total: number): boolean {
@@ -94,11 +100,11 @@ export function HeaderStatusStrip({
           {accuracy}%
         </span>
         {!hideStoryCount && (
-        <span className="hidden items-center gap-1 font-num xl:inline-flex">
-          <span className="text-stone-300 dark:text-slate-600">·</span>
-          <BookOpenCheck className="h-3.5 w-3.5 text-stone-500 dark:text-slate-400" />
-          {seenCount}/{totalStoriesCount}
-        </span>
+          <span className="hidden items-center gap-1 font-num xl:inline-flex">
+            <span className="text-stone-300 dark:text-slate-600">·</span>
+            <BookOpenCheck className="h-3.5 w-3.5 text-stone-500 dark:text-slate-400" />
+            {seenCount}/{totalStoriesCount}
+          </span>
         )}
       </button>
 
@@ -173,6 +179,7 @@ interface StatsOverviewModalProps {
   totalStoriesCount: number;
   completionsSeen: number;
   completionsTotal: number;
+  mode: PracticeMode;
   /** Beginner modes: show only this item count and hide daily goal and exam history. */
   beginner?: { labelHe: string; seen: number; total: number };
   progress: {
@@ -183,6 +190,9 @@ interface StatsOverviewModalProps {
     examResults: ExamResult[];
     activity: Record<string, number>;
     avgMs: number | null;
+    statsByStoryLevel: Partial<Record<StoryLevel, BucketStats>>;
+    statsByBeginnerLevel: Record<BeginnerTrack, Partial<Record<BeginnerLevel, BucketStats>>>;
+    statsByCategory: Record<string, BucketStats>;
   };
   onClose: () => void;
 }
@@ -194,6 +204,7 @@ export function StatsOverviewModal({
   totalStoriesCount,
   completionsSeen,
   completionsTotal,
+  mode,
   beginner,
   progress,
   onClose,
@@ -216,6 +227,8 @@ export function StatsOverviewModal({
     setShareFeedback(null);
 
     try {
+      // Lazy-load html2canvas-pro only when sharing to keep startup fast.
+      const { default: html2canvas } = await import('html2canvas-pro');
       const isDark = document.documentElement.classList.contains('dark');
       const canvas = await html2canvas(shareCardRef.current, {
         scale: 2,
@@ -245,7 +258,6 @@ export function StatsOverviewModal({
         } catch (shareError) {
           const m = shareError instanceof Error ? shareError.message.toLowerCase() : '';
           if (shareError instanceof Error && (shareError.name === 'AbortError' || m.includes('cancel'))) throw shareError;
-          // Fallback: share a text summary if sharing the image file fails.
           await Share.share({
             title: 'ההתקדמות שלי במימ״ד באנגלית',
             text: `ההתקדמות שלי במימ״ד באנגלית: ${stats.correctAnswered} תשובות נכונות מתוך ${stats.totalAnswered} (${accuracy}%).`,
@@ -309,8 +321,12 @@ export function StatsOverviewModal({
       role="dialog"
       aria-modal="true"
       aria-label="נתוני התקדמות"
+      onClick={onClose}
     >
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+      <div
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header (excluded from share capture) */}
         <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-slate-800">
           <h2 className="text-lg font-bold text-stone-900 dark:text-slate-100">
@@ -379,7 +395,7 @@ export function StatsOverviewModal({
             </div>
 
             {beginner ? (
-              <div className="col-span-2 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+              <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
                   {beginner.labelHe}
                 </span>
@@ -389,25 +405,25 @@ export function StatsOverviewModal({
               </div>
             ) : (
               <>
-            <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
-                <BookOpenCheck className="h-4 w-4 text-[#44403C] dark:text-[#CBD5E1]" />
-                סיפורים שהושלמו
-              </span>
-              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
-                {seenCount}/{totalStoriesCount}
-              </p>
-            </div>
+                <div className="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                    <BookOpenCheck className="h-4 w-4 text-[#44403C] dark:text-[#CBD5E1]" />
+                    סיפורים שהושלמו
+                  </span>
+                  <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                    {seenCount}/{totalStoriesCount}
+                  </p>
+                </div>
 
-            <div className="col-span-2 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
-                <PenLine className="h-4 w-4 text-[#0F766E] dark:text-[#2DD4BF]" />
-                השלמות משפט שהושלמו
-              </span>
-              <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
-                {completionsSeen}/{completionsTotal}
-              </p>
-            </div>
+                <div className="col-span-2 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 dark:border-[#334155] dark:bg-[#1E293B]">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-[#57534E] dark:text-[#CBD5E1]">
+                    <PenLine className="h-4 w-4 text-[#0F766E] dark:text-[#2DD4BF]" />
+                    השלמות משפט שהושלמו
+                  </span>
+                  <p className="font-num mt-1.5 text-2xl font-bold text-[#1C1917] dark:text-[#F8FAFC]">
+                    {completionsSeen}/{completionsTotal}
+                  </p>
+                </div>
               </>
             )}
           </div>
@@ -422,10 +438,20 @@ export function StatsOverviewModal({
         <ActivityCard
           goal={progress.goal}
           answeredToday={progress.answeredToday}
+          dayStreak={progress.dayStreak}
+          bestDayStreak={progress.bestDayStreak}
           activity={progress.activity}
           avgMs={progress.avgMs}
         />
-        {!beginner && <ProgressHistory {...progress} />}
+
+        <AnalyticsCard
+          mode={mode}
+          statsByStoryLevel={progress.statsByStoryLevel}
+          statsByBeginnerLevel={progress.statsByBeginnerLevel}
+          statsByCategory={progress.statsByCategory}
+        />
+
+        {!beginner && <ProgressHistory examResults={progress.examResults} />}
 
         {/* Share Action Footer (excluded from share capture) */}
         <div className="mt-4 flex flex-col gap-2">
@@ -458,3 +484,4 @@ export function StatsOverviewModal({
     </div>
   );
 }
+export default StatsOverviewModal;

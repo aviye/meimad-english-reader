@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Bookmark, Turtle, Volume2, VolumeX } from 'lucide-react';
 import { CompletionOutcome, PresentedCompletion } from '../types/story';
 
 interface BeginnerPaneProps {
@@ -10,6 +10,10 @@ interface BeginnerPaneProps {
   onContinue: () => void;
   /** Reads English text aloud (a word or a whole sentence). */
   autoRead: boolean;
+  inlineSlow: boolean;
+  onToggleSlow: () => void;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
   /** Set during a mistakes review session, e.g. 'חזרה על טעויות 2/5'. */
   reviewLabel?: string;
   onExitReview?: () => void;
@@ -35,6 +39,10 @@ export function BeginnerPane({
   onSelectOption,
   onContinue,
   autoRead,
+  inlineSlow,
+  onToggleSlow,
+  isSaved = false,
+  onToggleSave,
   reviewLabel,
   onExitReview,
   onToggleAutoRead,
@@ -45,7 +53,6 @@ export function BeginnerPane({
   const mainSize = Math.round((isWord ? 52 : 34) * fontScale);
   const optionSize = Math.round(22 * fontScale);
 
-  // Read the item aloud when it appears (unless the user turned auto-read off).
   useEffect(() => {
     if (!autoRead) return;
     onSpeak(exercise.sentence);
@@ -105,9 +112,24 @@ export function BeginnerPane({
             type="button"
             onClick={() => onSpeak(exercise.sentence)}
             aria-label="השמע שוב"
-            className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
+            className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
           >
+            <Volume2 className="h-5 w-5" />
             <span>השמע</span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleSlow}
+            aria-pressed={inlineSlow}
+            aria-label={inlineSlow ? 'הקראה איטית פעילה' : 'הפעל הקראה איטית'}
+            title={inlineSlow ? 'איטי (0.7x) פעיל' : 'הקראה איטית'}
+            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
+              inlineSlow
+                ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                : 'border-stone-300 text-stone-600 dark:border-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Turtle className="h-5 w-5" />
           </button>
           <button
             type="button"
@@ -123,6 +145,22 @@ export function BeginnerPane({
           >
             {autoRead ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
           </button>
+          {isWord && onToggleSave && (
+            <button
+              type="button"
+              onClick={onToggleSave}
+              aria-pressed={isSaved}
+              aria-label={isSaved ? 'הסר מהכרטיסיות' : 'שמור לכרטיסיות'}
+              title={isSaved ? 'נשמר לכרטיסיות' : 'שמור לכרטיסיות'}
+              className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
+                isSaved
+                  ? 'border-amber-500 bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                  : 'border-stone-300 text-stone-500 dark:border-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <Bookmark className={`h-5 w-5 ${isSaved ? 'fill-current' : ''}`} />
+            </button>
+          )}
         </div>
         {!isWord && (
           <p className="text-xs text-stone-500 dark:text-slate-400">אפשר ללחוץ גם על כל מילה כדי לשמוע אותה</p>

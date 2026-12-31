@@ -49,46 +49,38 @@ interface DailyGoalBarProps {
 }
 
 export function DailyGoalBar({ goal, answeredToday, dayStreak, onStartExam }: DailyGoalBarProps) {
-  const pct = goal > 0 ? Math.min(100, Math.round((answeredToday / goal) * 100)) : 0;
   const reached = goal > 0 && answeredToday >= goal;
   return (
     <div
       data-tour="daily"
-      className="mx-auto mb-3 flex max-w-7xl flex-wrap items-center gap-2 px-3 pt-3 sm:px-6"
+      className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 pt-2.5 sm:px-4"
     >
-      {goal > 0 && (
-        <div className="flex min-w-[200px] flex-1 items-center gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
-          <Flame
-            className={`h-4 w-4 shrink-0 ${
-              dayStreak > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-stone-400'
-            }`}
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-stone-700 dark:text-slate-200">
-              <span>
-                {reached ? 'יעד היום הושלם!' : `יעד יומי: ${answeredToday} מתוך ${goal} שאלות`}
-              </span>
-              <span className="font-num shrink-0 text-stone-500 dark:text-slate-400">
-                {dayStreak > 0 ? `${dayStreak} ימים ברצף` : 'ללא רצף'}
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-200 dark:bg-slate-700">
-              <div
-                className={`h-full rounded-full ${reached ? 'bg-emerald-600' : 'bg-teal-600'}`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
+      {goal > 0 ? (
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800">
+          <GoalRing goal={goal} answered={answeredToday} size={26} />
+          <div className="min-w-0 flex-1 text-xs font-semibold text-stone-700 dark:text-slate-200">
+            <span className="block truncate">
+              {reached ? 'יעד היום הושלם!' : `יעד יומי: ${answeredToday}/${goal}`}
+            </span>
           </div>
+          {dayStreak > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-orange-700 dark:text-orange-400">
+              <Flame className="h-3.5 w-3.5" />
+              <span className="font-num">{dayStreak}</span>
+            </span>
+          )}
         </div>
+      ) : (
+        <div />
       )}
       <button
         type="button"
         onClick={onStartExam}
         data-tour="exam"
-        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-teal-700/40 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100 cursor-pointer dark:border-teal-500/40 dark:bg-teal-950/50 dark:text-teal-200"
+        className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-teal-700/40 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100 cursor-pointer dark:border-teal-500/40 dark:bg-teal-950/50 dark:text-teal-200"
       >
         <GraduationCap className="h-4 w-4" />
-        סימולציית מבחן
+        <span>סימולציית מבחן</span>
       </button>
     </div>
   );
@@ -134,12 +126,12 @@ export function DailyGoalMini({
   if (goal <= 0) return null;
   const reached = answeredToday >= goal;
   return (
-    <div className="mx-auto flex max-w-7xl justify-start px-3 pt-3 sm:px-6">
+    <div className="mx-auto flex max-w-2xl justify-start px-3 pt-2.5 sm:px-4">
       <button
         type="button"
         onClick={onClick}
         aria-label="יעד יומי, לחץ לפרטים"
-        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
       >
         <GoalRing goal={goal} answered={answeredToday} size={26} />
         <span className="font-num">
@@ -156,15 +148,19 @@ export function DailyGoalMini({
   );
 }
 
-/** Stats modal: goal ring, 7 day activity and average answer time. */
+/** Stats modal: goal ring, streak, 7 day activity and average answer time. */
 export function ActivityCard({
   goal,
   answeredToday,
+  dayStreak = 0,
+  bestDayStreak = 0,
   activity,
   avgMs,
 }: {
   goal: number;
   answeredToday: number;
+  dayStreak?: number;
+  bestDayStreak?: number;
   activity: Record<string, number>;
   avgMs: number | null;
 }) {
@@ -182,8 +178,13 @@ export function ActivityCard({
           </div>
         )}
         <div className="min-w-0 flex-1 text-xs text-stone-600 dark:text-slate-300">
-          <p className="text-sm font-bold text-stone-800 dark:text-slate-100">יעד יומי</p>
-          <p>{goal > 0 ? `היום ${answeredToday} מתוך ${goal} שאלות` : 'לא הוגדר יעד יומי'}</p>
+          <p className="text-sm font-bold text-stone-800 dark:text-slate-100">יעד יומי ופעילות</p>
+          <p>
+            {goal > 0 ? `היום ${answeredToday} מתוך ${goal} שאלות` : 'לא הוגדר יעד יומי'}
+            {' · '}
+            רצף ימים: <span className="font-num font-bold">{dayStreak}</span> (שיא:{' '}
+            <span className="font-num font-bold">{bestDayStreak}</span>)
+          </p>
           {avgMs !== null && (
             <p>
               זמן ממוצע לשאלה: <span className="font-num font-bold">{formatSeconds(avgMs)}</span>
@@ -213,6 +214,98 @@ export function ActivityCard({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Accuracy breakdown by level and story category. */
+export function AnalyticsCard({
+  mode,
+  statsByStoryLevel,
+  statsByBeginnerLevel,
+  statsByCategory,
+}: {
+  mode: import('../types/story').PracticeMode;
+  statsByStoryLevel: Partial<Record<StoryLevel, import('../types/story').BucketStats>>;
+  statsByBeginnerLevel: Record<
+    import('../types/story').BeginnerTrack,
+    Partial<Record<import('../types/story').BeginnerLevel, import('../types/story').BucketStats>>
+  >;
+  statsByCategory: Record<string, import('../types/story').BucketStats>;
+}) {
+  const rows: { label: string; answered: number; correct: number }[] = [];
+  if (mode === 'STORIES') {
+    for (const lvl of ['STARTER', 'BASIC', 'INTERMEDIATE', 'ADVANCED'] as const) {
+      const b = statsByStoryLevel[lvl];
+      if (b && b.answered > 0) {
+        rows.push({ label: LEVEL_LABELS_HE[lvl], answered: b.answered, correct: b.correct });
+      }
+    }
+  } else {
+    const labels: Record<number, string> = { 1: 'בסיסי', 2: 'בינוני', 3: 'מתקדם' };
+    for (const lvl of [1, 2, 3] as const) {
+      const b = statsByBeginnerLevel[mode][lvl];
+      if (b && b.answered > 0) {
+        rows.push({ label: labels[lvl], answered: b.answered, correct: b.correct });
+      }
+    }
+  }
+
+  const weakCategories =
+    mode === 'STORIES'
+      ? Object.entries(statsByCategory)
+          .filter(([, b]) => b.answered >= 2)
+          .map(([label, b]) => ({ label, answered: b.answered, correct: b.correct, acc: pct(b.correct, b.answered) }))
+          .sort((a, b) => a.acc - b.acc || b.answered - a.answered)
+          .slice(0, 4)
+      : [];
+
+  if (rows.length === 0 && weakCategories.length === 0) return null;
+
+  return (
+    <div className="mt-4 rounded-xl border border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/60">
+      <p className="text-sm font-bold text-stone-800 dark:text-slate-100">ביצועים לפי רמה ונושא</p>
+      {rows.length > 0 && (
+        <div className="mt-2.5 space-y-2">
+          {rows.map((r) => {
+            const p = pct(r.correct, r.answered);
+            return (
+              <div key={r.label} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-stone-700 dark:text-slate-200">{r.label}</span>
+                  <span className="font-num text-stone-500 dark:text-slate-400">
+                    {p}% ({r.correct}/{r.answered})
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
+                  <div
+                    className={`h-full rounded-full ${
+                      p >= 80 ? 'bg-emerald-600' : p >= 60 ? 'bg-teal-600' : 'bg-amber-600'
+                    }`}
+                    style={{ width: `${p}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {weakCategories.length > 0 && (
+        <div className="mt-3 border-t border-stone-200 pt-2.5 dark:border-slate-800">
+          <p className="text-xs font-semibold text-stone-500 dark:text-slate-400">נושאים לחיזוק</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {weakCategories.map((c) => (
+              <span
+                key={c.label}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-[#FAF9F5] px-2 py-1 text-[11px] font-semibold text-stone-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <span>{c.label}</span>
+                <span className="font-num text-amber-700 dark:text-amber-400">{c.acc}%</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -518,35 +611,16 @@ export function ExamResultsModal({ result, previous, onClose }: ExamResultsModal
 /* ---------- Stats modal extra section ---------- */
 
 interface ProgressHistoryProps {
-  dayStreak: number;
-  bestDayStreak: number;
-  goal: number;
-  answeredToday: number;
   examResults: ExamResult[];
 }
 
-export function ProgressHistory({
-  dayStreak,
-  bestDayStreak,
-  goal,
-  answeredToday,
-  examResults,
-}: ProgressHistoryProps) {
+export function ProgressHistory({ examResults }: ProgressHistoryProps) {
   const recent = [...examResults].slice(-5).reverse();
   const best = examResults.length
     ? examResults.reduce((a, b) => (b.questionsAnswered > a.questionsAnswered ? b : a))
     : null;
   return (
     <div className="mt-4 space-y-3 border-t border-stone-200 pt-3 dark:border-slate-800">
-      <div className="rounded-xl border border-stone-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-950/60">
-        <p className="font-bold text-stone-800 dark:text-slate-100">יעד יומי</p>
-        <p className="mt-1 text-xs text-stone-600 dark:text-slate-300">
-          {goal > 0 ? `היום: ${answeredToday} מתוך ${goal} שאלות` : 'לא הוגדר יעד יומי (אפשר להגדיר בהגדרות)'}
-          {' · '}
-          רצף ימים: <span className="font-num font-bold">{dayStreak}</span> (שיא:{' '}
-          <span className="font-num font-bold">{bestDayStreak}</span>)
-        </p>
-      </div>
       <div className="rounded-xl border border-stone-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-950/60">
         <p className="font-bold text-stone-800 dark:text-slate-100">מבחנים אחרונים</p>
         {recent.length === 0 ? (

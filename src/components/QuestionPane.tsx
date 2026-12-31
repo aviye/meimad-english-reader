@@ -17,6 +17,8 @@ interface QuestionPaneProps {
   fontScale: number;
   isLastQuestion: boolean;
   isReviewMode: boolean;
+  reviewLabel?: string;
+  onExitReview?: () => void;
   onSelectOption: (index: number) => void;
   onNextStep: () => void;
 }
@@ -31,6 +33,8 @@ export function QuestionPane({
   fontScale,
   isLastQuestion,
   isReviewMode,
+  reviewLabel,
+  onExitReview,
   onSelectOption,
   onNextStep,
 }: QuestionPaneProps) {
@@ -40,6 +44,16 @@ export function QuestionPane({
 
   return (
     <section className="flex flex-col rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      {reviewLabel && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>{reviewLabel}</span>
+          {onExitReview && (
+            <button type="button" onClick={onExitReview} className="min-h-[30px] cursor-pointer px-2 underline">
+              סיום החזרה
+            </button>
+          )}
+        </div>
+      )}
       {/* Unboxed header metadata */}
       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-stone-500 dark:text-slate-400">
         <span>

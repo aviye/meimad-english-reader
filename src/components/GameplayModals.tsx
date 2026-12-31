@@ -29,6 +29,7 @@ interface StorySummaryModalProps {
   results: StoryQuestionResult[];
   newScoreBest?: boolean;
   newFastBest?: boolean;
+  onPeekStory?: () => void;
   onStartNextStory: () => void;
 }
 
@@ -39,6 +40,7 @@ export function StorySummaryModal({
   results,
   newScoreBest = false,
   newFastBest = false,
+  onPeekStory,
   onStartNextStory,
 }: StorySummaryModalProps) {
   if (!isOpen) return null;
@@ -138,15 +140,12 @@ export function StorySummaryModal({
                   {res.status !== 'correct' && (
                     <div className="space-y-0.5 text-stone-700 dark:text-slate-300">
                       {res.selectedOptionText && (
-                        <p dir="ltr" className="text-rose-700 dark:text-rose-300">
-                          Your answer: {res.selectedOptionText}
+                        <p className="text-rose-700 dark:text-rose-300">
+                          התשובה שלך: <span dir="ltr" className="font-reading">{res.selectedOptionText}</span>
                         </p>
                       )}
-                      <p
-                        dir="ltr"
-                        className="font-semibold text-emerald-800 dark:text-emerald-300"
-                      >
-                        Correct answer: {res.correctOptionText}
+                      <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                        התשובה הנכונה: <span dir="ltr" className="font-reading">{res.correctOptionText}</span>
                       </p>
                     </div>
                   )}
@@ -160,14 +159,26 @@ export function StorySummaryModal({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={onStartNextStory}
-          className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
-        >
-          <span>המשך</span>
-          <ArrowLeft className="h-4 w-4" />
-        </button>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          {onPeekStory && (
+            <button
+              type="button"
+              onClick={onPeekStory}
+              className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <BookOpen className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+              <span>חזור לעיין בסיפור</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onStartNextStory}
+            className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            <span>המשך</span>
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -9,9 +9,9 @@ import {
   Coffee,
   GraduationCap,
   HelpCircle,
+  Layers,
   Pause,
   Play,
-  RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
 import { ALL_STORIES } from './data/stories';
@@ -22,13 +22,24 @@ function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
 import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
-import { pickBeginnerExercise, beginnerIdPrefix, beginnerPoolIds, beginnerPoolSize, buildBeginnerExerciseById } from './data/beginner';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import {
+  beginnerIdPrefix,
+  beginnerItemLevel,
+  beginnerPoolIds,
+  beginnerPoolSize,
+  buildBeginnerExerciseById,
+  pickBeginnerExercise,
+} from './data/beginner';
 import { BeginnerPane } from './components/BeginnerPane';
 import { TrackLevelPicker } from './components/TrackLevelPicker';
 import { BeginnerMistakesModal } from './components/BeginnerMistakesModal';
 import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
 import { ModeTabs } from './components/ModeTabs';
-import { PronunciationLessons } from './components/PronunciationLessons';
+const PronunciationLessons = lazy(() => import('./components/PronunciationLessons'));
+const FlashcardsModal = lazy(() =>
+  import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal }))
+);
 import {
   AnswerOutcome,
   CompletionOutcome,
@@ -52,15 +63,21 @@ import { playFeedbackSound } from './utils/soundFeedback';
 import {
   activeDayStreak,
   advanceMistakes,
-  recordBeginnerResult,
-  openBeginnerMistakes,
+  COMPLETION_STORY_ID,
   isDue,
+  isWordSaved,
   localDateKey,
   newMistakeFields,
-  nextLevel,
+  openBeginnerMistakes,
+  recordBeginnerResult,
+  recordCompletionMistake,
+  resetSeenForPool,
   shouldSuggestLevelUp,
+  toggleSavedWord,
   trackAnswer as trackAnswerBase,
+  TrackAnswerMeta,
 } from './utils/progress';
+import { clearLegacyLessonsStorage } from './utils/lessonsStorage';
 import {
   DailyGoalBar,
   DailyGoalMini,
@@ -102,11 +119,20 @@ import {
   SupportiveBreakModal,
 } from './components/GameplayModals';
 
-function getStoriesByLevel(stories: Story[], levelFilter: LevelFilter): Story[] {
-  if (levelFilter === 'ALL') return stories;
-  const filtered = stories.filter((s) => s.level === levelFilter);
-  return filtered.length > 0 ? filtered : stories;
+function getStoriesByLevel(
+  stories: Story[],
+  levelFilter: LevelFilter,
+  categoryFilter: string = 'ALL'
+): Story[] {
+  const byLevel =
+    levelFilter === 'ALL' ? stories : stories.filter((s) => s.level === levelFilter);
+  const levelPool = byLevel.length > 0 ? byLevel : stories;
+  if (categoryFilter === 'ALL') return levelPool;
+  const byCat = levelPool.filter((s) => s.categoryHe === categoryFilter);
+  return byCat.length > 0 ? byCat : levelPool;
 }
+
+const ALL_COMPLETION_IDS = SENTENCE_COMPLETIONS.map((c) => c.id);
 
 /** Chance that the next item after a finished story is a sentence-completion exercise. */
 const EXERCISE_CHANCE = 0.5;
@@ -123,9 +149,10 @@ function trackAnswer(
   prev: PersistedState,
   correct: boolean,
   now?: number,
-  mode?: PracticeMode
+  mode?: PracticeMode,
+  meta?: TrackAnswerMeta
 ): PersistedState {
-  return trackAnswerBase(prev, correct, now, mode, elapsedAnswerMs());
+  return trackAnswerBase(prev, correct, now, mode, elapsedAnswerMs(), meta);
 }
 
 interface ExamState {
@@ -173,9 +200,10 @@ function pickRandomStory(
   seenIds: string[],
   allowRepeats: boolean,
   levelFilter: LevelFilter,
-  excludeStoryId?: string
+  excludeStoryId?: string,
+  categoryFilter: string = 'ALL'
 ): { story: Story | null; cycleCompleted: boolean } {
-  const poolByLevel = getStoriesByLevel(stories, levelFilter);
+  const poolByLevel = getStoriesByLevel(stories, levelFilter, categoryFilter);
   const seenSet = new Set(seenIds);
   const unseen = poolByLevel.filter((s) => !seenSet.has(s.id));
 
@@ -209,7 +237,9 @@ export default function App() {
       ALL_STORIES,
       initial.seenStoryIds,
       initial.settings.allowRepeatsAfterCycle,
-      initial.settings.selectedLevel
+      initial.settings.selectedLevel,
+      undefined,
+      initial.settings.storyCategoryFilter
     );
     return preparePresentedStory(story ?? ALL_STORIES[0]);
   });
@@ -247,14 +277,19 @@ export default function App() {
     () => !persisted.hasCompletedTutorial
   );
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [peekingStory, setPeekingStory] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
   // Word/sentence mistakes review session: ids to go through, most wrong first.
   const reviewRef = useRef<{ mode: PracticeMode; ids: string[]; pos: number } | null>(null);
   const [reviewUi, setReviewUi] = useState<{ pos: number; total: number } | null>(null);
+  // Story/completion mistakes review session.
+  const storyReviewRef = useRef<{ items: MistakeRecord[]; pos: number } | null>(null);
+  const [storyReviewUi, setStoryReviewUi] = useState<{ pos: number; total: number } | null>(null);
   const [reviewDone, setReviewDone] = useState<{ started: number } | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [cycleModalOpen, setCycleModalOpen] = useState(false);
@@ -331,11 +366,21 @@ export default function App() {
     audioState,
     togglePlayPause,
     replay,
+    startFromSentence,
     pronounceWord,
     stop: stopAudio,
   } = useStoryAudio(currentStory.sentences);
-  ttsRate.value = persisted.settings.ttsRate;
+  ttsRate.value = persisted.settings.inlineSlowAudio ? 0.7 : persisted.settings.ttsRate;
 
+  const storyCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of ALL_STORIES) {
+      counts.set(s.categoryHe, (counts.get(s.categoryHe) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'he'))
+      .map(([cat]) => cat);
+  }, []);
 
   const currentQuestion =
     currentStory.questions[questionIndex] ?? currentStory.questions[0];
@@ -388,6 +433,10 @@ export default function App() {
     tutorialOpen ||
     summaryOpen ||
     statsOpen ||
+    lessonsOpen ||
+    flashcardsOpen ||
+    versionOpen ||
+    reviewDone !== null ||
     celebratingStreak !== null ||
     supportiveBreakOpen ||
     isRestingView ||
@@ -519,7 +568,7 @@ export default function App() {
               )
           ),
         ],
-      }, false));
+      }, false, undefined, 'STORIES', { storyLevel: currentStory.level, category: currentStory.categoryHe }));
 
       setConsecutiveErrors((prev) => {
         const next = prev + 1;
@@ -566,20 +615,23 @@ export default function App() {
     (
       overrideSeenIds?: string[],
       overrideAllowRepeats?: boolean,
-      overrideLevel?: LevelFilter
+      overrideLevel?: LevelFilter,
+      overrideCategory?: string
     ) => {
       stopAudio();
       const seenIds = overrideSeenIds ?? persisted.seenStoryIds;
       const allowRepeats =
         overrideAllowRepeats ?? persisted.settings.allowRepeatsAfterCycle;
       const level = overrideLevel ?? persisted.settings.selectedLevel;
+      const category = overrideCategory ?? persisted.settings.storyCategoryFilter;
 
       const { story, cycleCompleted } = pickRandomStory(
         ALL_STORIES,
         seenIds,
         allowRepeats,
         level,
-        currentStory.id
+        currentStory.id,
+        category
       );
 
       if (cycleCompleted || !story) {
@@ -590,6 +642,7 @@ export default function App() {
       setCurrentExercise(null);
       exercisesInRowRef.current = 0;
       setIsReviewMode(false);
+      setPeekingStory(false);
       setIsRestingView(false);
       setIsTimerPaused(false);
       setSummaryOpen(false);
@@ -605,10 +658,70 @@ export default function App() {
       persisted.seenStoryIds,
       persisted.settings.allowRepeatsAfterCycle,
       persisted.settings.selectedLevel,
+      persisted.settings.storyCategoryFilter,
       persisted.settings.timerSeconds,
       currentStory.id,
     ]
   );
+
+  const openMistakeItem = useCallback(
+    (mistake: MistakeRecord): boolean => {
+      if (mistake.kind === 'completion' || mistake.storyId === COMPLETION_STORY_ID) {
+        const compId = mistake.completionId ?? mistake.questionId;
+        const comp = SENTENCE_COMPLETIONS.find((c) => c.id === compId);
+        if (!comp) return false;
+        stopAudio();
+        setIsReviewMode(true);
+        setPeekingStory(false);
+        setIsRestingView(false);
+        setIsTimerPaused(false);
+        setSummaryOpen(false);
+        setCurrentExercise(prepareCompletion(comp));
+        setExerciseOutcome({ status: 'unanswered' });
+        setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
+        setMistakesOpen(false);
+        return true;
+      }
+      const targetStory = ALL_STORIES.find((s) => s.id === mistake.storyId);
+      if (!targetStory) return false;
+
+      const presented = preparePresentedStory(targetStory);
+      const qIdx = presented.questions.findIndex((q) => q.id === mistake.questionId);
+      stopAudio();
+      setCurrentExercise(null);
+      setIsReviewMode(true);
+      setPeekingStory(false);
+      setIsRestingView(false);
+      setIsTimerPaused(false);
+      setSummaryOpen(false);
+      setCurrentStory(presented);
+      setQuestionIndex(qIdx >= 0 ? qIdx : 0);
+      setStoryResults([]);
+      setOutcome({ status: 'unanswered' });
+      setMistakesOpen(false);
+      return true;
+    },
+    [stopAudio, persisted.settings.timerSeconds]
+  );
+
+  const advanceStoryReview = useCallback((): boolean => {
+    const srv = storyReviewRef.current;
+    if (!srv) return false;
+    while (srv.pos < srv.items.length) {
+      const next = srv.items[srv.pos];
+      srv.pos++;
+      if (openMistakeItem(next)) {
+        setStoryReviewUi({ pos: srv.pos, total: srv.items.length });
+        return true;
+      }
+    }
+    const started = srv.items.length;
+    storyReviewRef.current = null;
+    setStoryReviewUi(null);
+    setIsReviewMode(false);
+    setReviewDone({ started });
+    return false;
+  }, [openMistakeItem]);
 
   // After a finished story (or exercise): sometimes serve a sentence-completion
   // exercise instead of the next story.
@@ -616,6 +729,14 @@ export default function App() {
     const level = opts?.level ?? persisted.settings.selectedLevel;
     // Beginner modes (words / sentences) serve their own items. Exams always use stories.
     const mode: PracticeMode = examRef.current ? 'STORIES' : (opts?.mode ?? persisted.settings.mode);
+    if (mode === 'STORIES' && isReviewMode && storyReviewRef.current) {
+      advanceStoryReview();
+      return;
+    } else if (mode === 'STORIES' && isReviewMode && !storyReviewRef.current) {
+      setIsReviewMode(false);
+      setMistakesOpen(true);
+      return;
+    }
     if (mode !== 'STORIES') {
       const rv = reviewRef.current;
       if (rv && rv.mode === mode) {
@@ -627,6 +748,7 @@ export default function App() {
         if (next) {
           stopAudio();
           setIsReviewMode(false);
+          setPeekingStory(false);
           setIsRestingView(false);
           setIsTimerPaused(false);
           setSummaryOpen(false);
@@ -652,13 +774,13 @@ export default function App() {
         stopAudio();
         if (pick.resetSeen) {
           // Only this level starts over; other levels keep their seen items.
-          const pool = new Set(pick.poolIds);
           setPersisted((prev) => ({
             ...prev,
-            seenCompletionIds: prev.seenCompletionIds.filter((id) => !pool.has(id)),
+            seenCompletionIds: resetSeenForPool(prev.seenCompletionIds, pick.poolIds),
           }));
         }
         setIsReviewMode(false);
+        setPeekingStory(false);
         setIsRestingView(false);
         setIsTimerPaused(false);
         setSummaryOpen(false);
@@ -687,10 +809,15 @@ export default function App() {
       if (item) {
         stopAudio();
         if (resetSeen) {
-          setPersisted((prev) => ({ ...prev, seenCompletionIds: [] }));
+          // Only reset story-track completion IDs; never wipe WORDS or SENTENCES progress.
+          setPersisted((prev) => ({
+            ...prev,
+            seenCompletionIds: resetSeenForPool(prev.seenCompletionIds, ALL_COMPLETION_IDS),
+          }));
         }
         exercisesInRowRef.current += 1;
         setIsReviewMode(false);
+        setPeekingStory(false);
         setIsRestingView(false);
         setIsTimerPaused(false);
         setSummaryOpen(false);
@@ -711,6 +838,8 @@ export default function App() {
     persisted.settings.timerSeconds,
     currentExercise,
     currentStory.level,
+    isReviewMode,
+    advanceStoryReview,
     stopAudio,
     loadNextRandomStory,
   ]);
@@ -729,56 +858,97 @@ export default function App() {
       const isCorrect = selectedIdx === currentExercise.correctIndex;
       playFeedbackSound(isCorrect, persisted.settings.soundAndHapticsEnabled);
       const exerciseId = currentExercise.id;
-      setExam((e) =>
-        e
-          ? {
-              ...e,
-              completions: e.completions + 1,
-              completionsCorrect: e.completionsCorrect + (isCorrect ? 1 : 0),
-              log: [...e.log, isCorrect],
-            }
-          : e
-      );
+      const modeNow = modeOfExercise(currentExercise);
+      const isStoryCompletion = !currentExercise.kind;
+      const meta: TrackAnswerMeta = isStoryCompletion
+        ? { storyLevel: currentExercise.level }
+        : { beginnerLevel: beginnerItemLevel(exerciseId) };
+
+      if (!isReviewMode) {
+        setExam((e) =>
+          e
+            ? {
+                ...e,
+                completions: e.completions + 1,
+                completionsCorrect: e.completionsCorrect + (isCorrect ? 1 : 0),
+                log: [...e.log, isCorrect],
+              }
+            : e
+        );
+      }
 
       if (isCorrect) {
-        const bonus = Math.min(10, persisted.stats.currentStreak * 2);
-        const pointsEarned = 10 + bonus;
+        const bonus = isReviewMode ? 0 : Math.min(10, persisted.stats.currentStreak * 2);
+        const pointsEarned = (isReviewMode ? 5 : 10) + bonus;
         const nextStreak = persisted.stats.currentStreak + 1;
         setConsecutiveErrors(0);
         setExerciseOutcome({ status: 'correct', selectedIndex: selectedIdx, pointsEarned });
-        setPersisted((prev) => recordBeginnerResult(trackAnswer({
-          ...prev,
-          stats: {
-            score: prev.stats.score + pointsEarned,
-            totalAnswered: prev.stats.totalAnswered + 1,
-            correctAnswered: prev.stats.correctAnswered + 1,
-            currentStreak: nextStreak,
-            bestStreak: Math.max(prev.stats.bestStreak, nextStreak),
-          },
-          seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
-            ? prev.seenCompletionIds
-            : [...prev.seenCompletionIds, exerciseId],
-        }, true, undefined, modeOfExercise(currentExercise)), currentExercise, true));
-        if (nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
+        setPersisted((prev) => {
+          const updatedMistakes = isStoryCompletion
+            ? recordCompletionMistake(prev.mistakes, currentExercise, '', true)
+            : prev.mistakes;
+          return recordBeginnerResult(
+            trackAnswer(
+              {
+                ...prev,
+                stats: {
+                  score: prev.stats.score + pointsEarned,
+                  totalAnswered: prev.stats.totalAnswered + 1,
+                  correctAnswered: prev.stats.correctAnswered + 1,
+                  currentStreak: nextStreak,
+                  bestStreak: Math.max(prev.stats.bestStreak, nextStreak),
+                },
+                mistakes: updatedMistakes,
+                seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+                  ? prev.seenCompletionIds
+                  : [...prev.seenCompletionIds, exerciseId],
+              },
+              true,
+              undefined,
+              modeNow,
+              meta
+            ),
+            currentExercise,
+            true
+          );
+        });
+        if (!isReviewMode && nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
           setConfettiActive(true);
           setCelebratingStreak(nextStreak);
         }
       } else {
         setExerciseOutcome({ status: 'incorrect', selectedIndex: selectedIdx });
-        setPersisted((prev) => recordBeginnerResult(trackAnswer({
-          ...prev,
-          stats: {
-            ...prev.stats,
-            totalAnswered: prev.stats.totalAnswered + 1,
-            currentStreak: 0,
-          },
-          seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
-            ? prev.seenCompletionIds
-            : [...prev.seenCompletionIds, exerciseId],
-        }, false, undefined, modeOfExercise(currentExercise)), currentExercise, false));
+        const wrongText = currentExercise.options[selectedIdx] ?? '';
+        setPersisted((prev) => {
+          const updatedMistakes = isStoryCompletion
+            ? recordCompletionMistake(prev.mistakes, currentExercise, wrongText, false)
+            : prev.mistakes;
+          return recordBeginnerResult(
+            trackAnswer(
+              {
+                ...prev,
+                stats: {
+                  ...prev.stats,
+                  totalAnswered: prev.stats.totalAnswered + 1,
+                  currentStreak: 0,
+                },
+                mistakes: updatedMistakes,
+                seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+                  ? prev.seenCompletionIds
+                  : [...prev.seenCompletionIds, exerciseId],
+              },
+              false,
+              undefined,
+              modeNow,
+              meta
+            ),
+            currentExercise,
+            false
+          );
+        });
         const nextErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(nextErrCount);
-        if (nextErrCount >= 3 && nextErrCount % 3 === 0) {
+        if (!isReviewMode && nextErrCount >= 3 && nextErrCount % 3 === 0) {
           if (!examRef.current) setSupportiveBreakOpen(true);
         }
       }
@@ -788,6 +958,7 @@ export default function App() {
       exerciseOutcome.status,
       persisted.settings.soundAndHapticsEnabled,
       persisted.stats.currentStreak,
+      isReviewMode,
       consecutiveErrors,
     ]
   );
@@ -798,6 +969,7 @@ export default function App() {
     if (
       !currentExercise ||
       exam ||
+      isReviewMode ||
       persisted.settings.timerSeconds === 0 ||
       exerciseOutcome.status !== 'unanswered' ||
       isAnyModalOpen
@@ -809,23 +981,36 @@ export default function App() {
       playFeedbackSound(false, persisted.settings.soundAndHapticsEnabled);
       if (persisted.settings.timeoutBehavior === 'ignore') return;
       const exerciseId = currentExercise.id;
+      const modeNow = modeOfExercise(currentExercise);
+      const isStoryCompletion = !currentExercise.kind;
+      const meta: TrackAnswerMeta = isStoryCompletion
+        ? { storyLevel: currentExercise.level }
+        : { beginnerLevel: beginnerItemLevel(exerciseId) };
       setPersisted((prev) =>
-        recordBeginnerResult(trackAnswer(
-          {
-            ...prev,
-            stats: {
-              ...prev.stats,
-              totalAnswered: prev.stats.totalAnswered + 1,
-              currentStreak: 0,
+        recordBeginnerResult(
+          trackAnswer(
+            {
+              ...prev,
+              stats: {
+                ...prev.stats,
+                totalAnswered: prev.stats.totalAnswered + 1,
+                currentStreak: 0,
+              },
+              mistakes: isStoryCompletion
+                ? recordCompletionMistake(prev.mistakes, currentExercise, '', false)
+                : prev.mistakes,
+              seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
+                ? prev.seenCompletionIds
+                : [...prev.seenCompletionIds, exerciseId],
             },
-            seenCompletionIds: prev.seenCompletionIds.includes(exerciseId)
-              ? prev.seenCompletionIds
-              : [...prev.seenCompletionIds, exerciseId],
-          },
-          false,
-          undefined,
-          modeOfExercise(currentExercise)
-        ), currentExercise, false)
+            false,
+            undefined,
+            modeNow,
+            meta
+          ),
+          currentExercise,
+          false
+        )
       );
       setConsecutiveErrors((prev) => {
         const next = prev + 1;
@@ -841,6 +1026,7 @@ export default function App() {
   }, [
     currentExercise,
     exam,
+    isReviewMode,
     persisted.settings.timerSeconds,
     persisted.settings.timeoutBehavior,
     persisted.settings.soundAndHapticsEnabled,
@@ -908,7 +1094,7 @@ export default function App() {
             currentQuestion.id,
             Date.now()
           ),
-        }, true));
+        }, true, undefined, 'STORIES', { storyLevel: currentStory.level, category: currentStory.categoryHe }));
 
         if (!isReviewMode && nextStreak >= 3 && (nextStreak === 3 || nextStreak % 5 === 0)) {
           setConfettiActive(true);
@@ -963,7 +1149,7 @@ export default function App() {
               currentStreak: 0,
             },
             mistakes: [mistakeEntry, ...filtered],
-          }, false);
+          }, false, undefined, 'STORIES', { storyLevel: currentStory.level, category: currentStory.categoryHe });
         });
 
         const nextErrCount = consecutiveErrors + 1;
@@ -981,6 +1167,8 @@ export default function App() {
       isReviewMode,
       markStorySeen,
       currentStory.id,
+      currentStory.level,
+      currentStory.categoryHe,
       currentStory.titleHe,
       recordQuestionResult,
       consecutiveErrors,
@@ -989,7 +1177,12 @@ export default function App() {
 
   const handleNextStep = useCallback(() => {
     if (isReviewMode) {
-      setMistakesOpen(true);
+      if (storyReviewRef.current) {
+        advanceStoryReview();
+      } else {
+        setIsReviewMode(false);
+        setMistakesOpen(true);
+      }
       return;
     }
 
@@ -1020,6 +1213,7 @@ export default function App() {
   }, [
     summaryOpen,
     isReviewMode,
+    advanceStoryReview,
     isLastQuestion,
     persisted.seenStoryIds,
     persisted.settings.timerSeconds,
@@ -1041,19 +1235,29 @@ export default function App() {
       }
       const levelChanged =
         !!partial.selectedLevel && partial.selectedLevel !== persisted.settings.selectedLevel;
+      const categoryChanged =
+        partial.storyCategoryFilter !== undefined &&
+        partial.storyCategoryFilter !== persisted.settings.storyCategoryFilter;
       const typeChanged =
         !!partial.contentType && partial.contentType !== persisted.settings.contentType;
       const newLevel = partial.selectedLevel ?? persisted.settings.selectedLevel;
+      const newCategory = partial.storyCategoryFilter ?? persisted.settings.storyCategoryFilter;
       const newType = partial.contentType ?? persisted.settings.contentType;
       if (newType === 'COMPLETIONS' && (levelChanged || (typeChanged && !currentExercise))) {
         advanceToNext({ level: newLevel, contentType: newType });
       } else if (newType === 'STORIES' && typeChanged && currentExercise) {
-        loadNextRandomStory(persisted.seenStoryIds, persisted.settings.allowRepeatsAfterCycle, newLevel);
-      } else if (levelChanged) {
         loadNextRandomStory(
           persisted.seenStoryIds,
           persisted.settings.allowRepeatsAfterCycle,
-          partial.selectedLevel
+          newLevel,
+          newCategory
+        );
+      } else if (levelChanged || categoryChanged) {
+        loadNextRandomStory(
+          persisted.seenStoryIds,
+          persisted.settings.allowRepeatsAfterCycle,
+          newLevel,
+          newCategory
         );
       }
     },
@@ -1062,6 +1266,7 @@ export default function App() {
       currentExercise,
       persisted.settings.contentType,
       persisted.settings.selectedLevel,
+      persisted.settings.storyCategoryFilter,
       persisted.settings.allowRepeatsAfterCycle,
       persisted.seenStoryIds,
       loadNextRandomStory,
@@ -1206,8 +1411,16 @@ export default function App() {
   // changes never stack duplicate listeners.
   const backButtonStateRef = useRef({
     lessonsOpen,
+    flashcardsOpen,
     resetConfirmOpen,
+    versionOpen,
+    newsOpen,
     settingsOpen,
+    examIntroOpen,
+    examFinishOpen,
+    examResult,
+    levelUpTarget,
+    reviewDone,
     mistakesOpen,
     statsOpen,
     summaryOpen,
@@ -1218,12 +1431,22 @@ export default function App() {
     isTimerPaused,
     isRestingView,
     handleCloseTutorial,
-    examIntroOpen,
+    handleCloseNews,
+    handleLevelUpDismiss,
+    closeExamResult,
   });
   backButtonStateRef.current = {
     lessonsOpen,
+    flashcardsOpen,
     resetConfirmOpen,
+    versionOpen,
+    newsOpen,
     settingsOpen,
+    examIntroOpen,
+    examFinishOpen,
+    examResult,
+    levelUpTarget,
+    reviewDone,
     mistakesOpen,
     statsOpen,
     summaryOpen,
@@ -1234,7 +1457,9 @@ export default function App() {
     isTimerPaused,
     isRestingView,
     handleCloseTutorial,
-    examIntroOpen,
+    handleCloseNews,
+    handleLevelUpDismiss,
+    closeExamResult,
   };
 
   useEffect(() => {
@@ -1244,12 +1469,26 @@ export default function App() {
       const s = backButtonStateRef.current;
       if (s.lessonsOpen) {
         window.dispatchEvent(new Event('pron-lessons-back'));
+      } else if (s.flashcardsOpen) {
+        setFlashcardsOpen(false);
       } else if (s.resetConfirmOpen) {
         setResetConfirmOpen(false);
+      } else if (s.versionOpen) {
+        setVersionOpen(false);
+      } else if (s.newsOpen) {
+        s.handleCloseNews();
       } else if (s.settingsOpen) {
         setSettingsOpen(false);
       } else if (s.examIntroOpen) {
         setExamIntroOpen(false);
+      } else if (s.examFinishOpen) {
+        setExamFinishOpen(false);
+      } else if (s.examResult !== null) {
+        s.closeExamResult();
+      } else if (s.levelUpTarget !== null) {
+        s.handleLevelUpDismiss();
+      } else if (s.reviewDone !== null) {
+        setReviewDone(null);
       } else if (s.mistakesOpen) {
         setMistakesOpen(false);
       } else if (s.statsOpen) {
@@ -1281,26 +1520,28 @@ export default function App() {
 
   const handlePracticeMistake = useCallback(
     (mistake: MistakeRecord) => {
-      const targetStory = ALL_STORIES.find((s) => s.id === mistake.storyId);
-      if (!targetStory) return;
-
-      const presented = preparePresentedStory(targetStory);
-      const qIdx = presented.questions.findIndex(
-        (q) => q.id === mistake.questionId
-      );
-      stopAudio();
-      setCurrentExercise(null);
-      setIsReviewMode(true);
-      setIsRestingView(false);
-      setIsTimerPaused(false);
-      setCurrentStory(presented);
-      setQuestionIndex(qIdx >= 0 ? qIdx : 0);
-      setStoryResults([]);
-      setOutcome({ status: 'unanswered' });
-      setMistakesOpen(false);
+      storyReviewRef.current = null;
+      setStoryReviewUi(null);
+      openMistakeItem(mistake);
     },
-    [stopAudio]
+    [openMistakeItem]
   );
+
+  const handleStartStoryReviewSession = useCallback(
+    (items: MistakeRecord[]) => {
+      if (items.length === 0) return;
+      storyReviewRef.current = { items: [...items], pos: 0 };
+      advanceStoryReview();
+    },
+    [advanceStoryReview]
+  );
+
+  const handleExitStoryReview = useCallback(() => {
+    storyReviewRef.current = null;
+    setStoryReviewUi(null);
+    setIsReviewMode(false);
+    loadNextRandomStory();
+  }, [loadNextRandomStory]);
 
   const isBeginner = persisted.settings.mode !== 'STORIES';
   const beginnerPrefix = beginnerIdPrefix(persisted.settings.mode);
@@ -1353,6 +1594,9 @@ export default function App() {
       stopAudio();
       reviewRef.current = null;
       setReviewUi(null);
+      storyReviewRef.current = null;
+      setStoryReviewUi(null);
+      setIsReviewMode(false);
       setPersisted((prev) => ({ ...prev, settings: { ...prev.settings, mode: m } }));
       advanceToNext({ mode: m });
     },
@@ -1361,12 +1605,17 @@ export default function App() {
 
   const handleConfirmReset = useCallback(() => {
     stopAudio();
+    clearLegacyLessonsStorage();
     const freshState: PersistedState = {
       ...DEFAULT_PERSISTED_STATE,
       settings: persisted.settings,
       hasCompletedTutorial: true,
       lastSeenNewsId: persisted.lastSeenNewsId,
     };
+    reviewRef.current = null;
+    setReviewUi(null);
+    storyReviewRef.current = null;
+    setStoryReviewUi(null);
     setExam(null);
     setExamResult(null);
     setPersisted(freshState);
@@ -1375,6 +1624,7 @@ export default function App() {
     setResetConfirmOpen(false);
     setSettingsOpen(false);
     setIsReviewMode(false);
+    setPeekingStory(false);
     setIsRestingView(false);
     setIsTimerPaused(false);
     setConsecutiveErrors(0);
@@ -1383,7 +1633,9 @@ export default function App() {
       ALL_STORIES,
       [],
       persisted.settings.allowRepeatsAfterCycle,
-      persisted.settings.selectedLevel
+      persisted.settings.selectedLevel,
+      undefined,
+      persisted.settings.storyCategoryFilter
     );
     setCurrentStory(preparePresentedStory(story ?? ALL_STORIES[0]));
     setQuestionIndex(0);
@@ -1403,17 +1655,58 @@ export default function App() {
         setRemainingSeconds(exerciseSecondsFor(persisted.settings.timerSeconds));
       }
     }
-  }, [stopAudio, persisted.settings]);
+  }, [stopAudio, persisted.settings, persisted.lastSeenNewsId]);
+
+  const handleImportBackup = useCallback(
+    (imported: PersistedState) => {
+      stopAudio();
+      setPersisted(imported);
+      setRemainingSeconds(imported.settings.timerSeconds);
+    },
+    [stopAudio]
+  );
+
+  const handleToggleSaveWord = useCallback((word: { en: string; he: string; storyId?: string }) => {
+    setPersisted((prev) => ({
+      ...prev,
+      savedWords: toggleSavedWord(prev.savedWords, word),
+    }));
+  }, []);
+
+  const handleMarkLessonOpened = useCallback((id: string) => {
+    setPersisted((prev) =>
+      prev.lessons.opened[id]
+        ? prev
+        : { ...prev, lessons: { ...prev.lessons, opened: { ...prev.lessons.opened, [id]: true } } }
+    );
+  }, []);
+
+  const handleLessonQuizPassed = useCallback((id: string) => {
+    setPersisted((prev) =>
+      prev.lessons.quizPassed[id]
+        ? prev
+        : {
+            ...prev,
+            lessons: {
+              opened: { ...prev.lessons.opened, [id]: true },
+              quizPassed: { ...prev.lessons.quizPassed, [id]: true },
+            },
+          }
+    );
+  }, []);
 
   const handleStartFreshCycle = useCallback(() => {
     setCycleModalOpen(false);
     const levelPoolIds = new Set(
-      getStoriesByLevel(ALL_STORIES, persisted.settings.selectedLevel).map(
-        (s) => s.id
-      )
+      getStoriesByLevel(
+        ALL_STORIES,
+        persisted.settings.selectedLevel,
+        persisted.settings.storyCategoryFilter
+      ).map((s) => s.id)
     );
     const remainingSeen =
-      persisted.settings.selectedLevel === 'ALL'
+      persisted.settings.selectedLevel === 'ALL' &&
+      persisted.settings.storyCategoryFilter === 'ALL'
         ? []
         : persisted.seenStoryIds.filter((id) => !levelPoolIds.has(id));
 
@@ -1421,13 +1714,15 @@ export default function App() {
     loadNextRandomStory(
       remainingSeen,
       persisted.settings.allowRepeatsAfterCycle,
-      persisted.settings.selectedLevel
+      persisted.settings.selectedLevel,
+      persisted.settings.storyCategoryFilter
     );
   }, [
     loadNextRandomStory,
     persisted.seenStoryIds,
     persisted.settings.allowRepeatsAfterCycle,
     persisted.settings.selectedLevel,
+    persisted.settings.storyCategoryFilter,
   ]);
 
   const handleAllowRepeats = useCallback(() => {
@@ -1439,17 +1734,24 @@ export default function App() {
     loadNextRandomStory(
       persisted.seenStoryIds,
       true,
-      persisted.settings.selectedLevel
+      persisted.settings.selectedLevel,
+      persisted.settings.storyCategoryFilter
     );
   }, [
     loadNextRandomStory,
     persisted.seenStoryIds,
     persisted.settings.selectedLevel,
+    persisted.settings.storyCategoryFilter,
   ]);
 
   const activePoolStories = useMemo(
-    () => getStoriesByLevel(ALL_STORIES, persisted.settings.selectedLevel),
-    [persisted.settings.selectedLevel]
+    () =>
+      getStoriesByLevel(
+        ALL_STORIES,
+        persisted.settings.selectedLevel,
+        persisted.settings.storyCategoryFilter
+      ),
+    [persisted.settings.selectedLevel, persisted.settings.storyCategoryFilter]
   );
 
   const seenInActivePool = useMemo(() => {
@@ -1462,6 +1764,31 @@ export default function App() {
     () => (isAnswered ? currentQuestion.evidenceSentenceIndices : []),
     [isAnswered, currentQuestion.evidenceSentenceIndices]
   );
+
+  useKeyboardShortcuts({
+    enabled: !isAnyModalOpen && !peekingStory,
+    isAnswered: currentExercise ? exerciseOutcome.status !== 'unanswered' : isAnswered,
+    optionCount: currentExercise ? currentExercise.options.length : currentQuestion.options.length,
+    onSelectOption: (idx) => {
+      if (currentExercise) handleSelectCompletion(idx);
+      else handleSelectOption(idx);
+    },
+    onNext: () => {
+      if (currentExercise) advanceToNext();
+      else handleNextStep();
+    },
+    onReplayAudio: () => {
+      if (currentExercise) {
+        const text =
+          !currentExercise.kind && exerciseOutcome.status !== 'unanswered'
+            ? currentExercise.sentence.replace('___', currentExercise.options[currentExercise.correctIndex] ?? '')
+            : currentExercise.sentence.replace('___', 'blank');
+        void pronounceWord(text);
+      } else {
+        replay();
+      }
+    },
+  });
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-stone-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
@@ -1543,6 +1870,25 @@ export default function App() {
               }}
               onOpenStatsModal={() => setStatsOpen(true)}
             />
+
+            {!exam && (
+              <button
+                type="button"
+                data-tour="flashcards"
+                onClick={() => setFlashcardsOpen(true)}
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-teal-500/60 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                aria-label="כרטיסיות אוצר מילים"
+                title="כרטיסיות"
+              >
+                <Layers className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                <span className="hidden md:inline">כרטיסיות</span>
+                {persisted.savedWords.length > 0 && (
+                  <span className="font-num font-bold text-teal-700 dark:text-teal-400">
+                    ({persisted.savedWords.length})
+                  </span>
+                )}
+              </button>
+            )}
 
             {!exam && (
               <button
@@ -1660,9 +2006,33 @@ export default function App() {
       {/* Main Responsive Workspace — clean and spacious */}
       <main
         className={`mx-auto max-w-7xl px-3 pt-4 transition-[filter] duration-200 sm:px-6 sm:pt-6 ${
-          isAnswered ? 'safe-area-main-sticky lg:pb-8' : 'safe-area-main lg:pb-8'
+          isAnswered || peekingStory ? 'safe-area-main-sticky lg:pb-8' : 'safe-area-main lg:pb-8'
         } ${isTimerPaused ? 'blur-[3px] pointer-events-none select-none' : ''}`}
       >
+        {peekingStory && !currentExercise && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-900 dark:border-teal-700 dark:bg-teal-950/50 dark:text-teal-200">
+            <span>אתה מעיין בסיפור שסיימת</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPeekingStory(false);
+                  setSummaryOpen(true);
+                }}
+                className="min-h-[34px] rounded-lg border border-teal-600/50 bg-white px-3 py-1 text-xs font-bold text-teal-800 cursor-pointer dark:bg-slate-900 dark:text-teal-300"
+              >
+                חזור לסיכום
+              </button>
+              <button
+                type="button"
+                onClick={() => advanceToNext()}
+                className="min-h-[34px] rounded-lg bg-teal-700 px-3 py-1 text-xs font-bold text-white cursor-pointer hover:bg-teal-800"
+              >
+                המשך
+              </button>
+            </div>
+          </div>
+        )}
         {isRestingView ? (
           <section className="mx-auto my-8 max-w-xl rounded-2xl border border-stone-200/90 bg-[#FAF9F5] p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
@@ -1708,6 +2078,23 @@ export default function App() {
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
             autoRead={persisted.settings.autoRead}
+            inlineSlow={persisted.settings.inlineSlowAudio}
+            onToggleSlow={() =>
+              handleUpdateSettings({ inlineSlowAudio: !persisted.settings.inlineSlowAudio })
+            }
+            isSaved={
+              currentExercise.kind === 'word' &&
+              isWordSaved(persisted.savedWords, currentExercise.sentence)
+            }
+            onToggleSave={
+              currentExercise.kind === 'word'
+                ? () =>
+                    handleToggleSaveWord({
+                      en: currentExercise.sentence,
+                      he: currentExercise.sentenceHe,
+                    })
+                : undefined
+            }
             reviewLabel={reviewUi ? `חזרה על טעויות ${reviewUi.pos}/${reviewUi.total}` : undefined}
             onExitReview={handleExitBeginnerReview}
             onToggleAutoRead={() => handleUpdateSettings({ autoRead: !persisted.settings.autoRead })}
@@ -1718,6 +2105,19 @@ export default function App() {
             exercise={currentExercise}
             outcome={exerciseOutcome}
             fontScale={persisted.settings.fontScale}
+            inlineSlow={persisted.settings.inlineSlowAudio}
+            reviewLabel={
+              storyReviewUi
+                ? `חזרה על טעויות ${storyReviewUi.pos}/${storyReviewUi.total}`
+                : isReviewMode
+                ? 'שאלה מתוך רשימת החזרה'
+                : undefined
+            }
+            onExitReview={handleExitStoryReview}
+            onToggleSlow={() =>
+              handleUpdateSettings({ inlineSlowAudio: !persisted.settings.inlineSlowAudio })
+            }
+            onSpeak={(t) => void pronounceWord(t)}
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
           />
@@ -1735,9 +2135,19 @@ export default function App() {
                 hideHebrewTitles={persisted.settings.hideHebrewTitles}
                 audioState={audioState}
                 storyChangedNotice={storyChangedNotice}
-                onTogglePlayPause={togglePlayPause}
-                onReplay={replay}
+                inlineSlow={persisted.settings.inlineSlowAudio}
+                savedWords={persisted.savedWords}
+                categories={storyCategories}
+                selectedCategory={persisted.settings.storyCategoryFilter}
+                onSelectCategory={(cat) => handleUpdateSettings({ storyCategoryFilter: cat })}
+                onToggleSlow={() =>
+                  handleUpdateSettings({ inlineSlowAudio: !persisted.settings.inlineSlowAudio })
+                }
+                onTogglePlayPause={() => togglePlayPause()}
+                onReplay={() => replay()}
+                onStartFromSentence={(idx) => startFromSentence(idx)}
                 onPronounceWord={pronounceWord}
+                onToggleSaveWord={handleToggleSaveWord}
                 onDisableChallengeMode={() =>
                   handleUpdateSettings({ challengeMode: false })
                 }
@@ -1757,6 +2167,12 @@ export default function App() {
                 fontScale={persisted.settings.fontScale}
                 isLastQuestion={isLastQuestion}
                 isReviewMode={isReviewMode}
+                reviewLabel={
+                  storyReviewUi
+                    ? `חזרה על טעויות ${storyReviewUi.pos}/${storyReviewUi.total}`
+                    : undefined
+                }
+                onExitReview={handleExitStoryReview}
                 onSelectOption={handleSelectOption}
                 onNextStep={handleNextStep}
               />
@@ -1766,7 +2182,7 @@ export default function App() {
       </main>
 
       {/* Thumb-friendly Mobile Sticky Action Bar — only for advancing questions once answered */}
-      {!isRestingView && !currentExercise && isAnswered && (
+      {!isRestingView && !currentExercise && (isAnswered || peekingStory) && (
         <div
           className={`safe-area-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FAF9F5]/95 px-3 pt-2 backdrop-blur-md transition-[filter] duration-200 lg:hidden dark:border-slate-800 dark:bg-slate-900/95 ${
             isTimerPaused ? 'blur-[3px] pointer-events-none select-none' : ''
@@ -1775,12 +2191,16 @@ export default function App() {
           <div className="mx-auto max-w-xl">
             <button
               type="button"
-              onClick={handleNextStep}
+              onClick={peekingStory ? () => advanceToNext() : handleNextStep}
               className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer dark:bg-teal-600"
             >
               <span>
-                {isReviewMode
-                  ? 'חזור לרשימת הטעויות'
+                {peekingStory
+                  ? 'המשך לסיפור הבא'
+                  : isReviewMode
+                  ? storyReviewUi
+                    ? 'הבא בסבב החזרה'
+                    : 'חזור לרשימת הטעויות'
                   : isLastQuestion
                   ? 'לסיכום הסיפור'
                   : 'שאלה הבאה'}
@@ -1809,6 +2229,7 @@ export default function App() {
         totalStoriesCount={activePoolStories.length}
         completionsSeen={completionsSeen}
         completionsTotal={completionsPool.length}
+        mode={persisted.settings.mode}
         beginner={
           isBeginner
             ? {
@@ -1834,6 +2255,9 @@ export default function App() {
             const t = persisted.answerTime[persisted.settings.mode];
             return t.n > 0 ? t.ms / t.n : null;
           })(),
+          statsByStoryLevel: persisted.statsByStoryLevel,
+          statsByBeginnerLevel: persisted.statsByBeginnerLevel,
+          statsByCategory: persisted.statsByCategory,
         }}
         onClose={() => setStatsOpen(false)}
       />
@@ -1845,6 +2269,10 @@ export default function App() {
         results={storyResults}
         newScoreBest={newBests.score}
         newFastBest={newBests.fast}
+        onPeekStory={() => {
+          setSummaryOpen(false);
+          setPeekingStory(true);
+        }}
         onStartNextStory={() => advanceToNext()}
       />
 
@@ -1877,6 +2305,8 @@ export default function App() {
       <SettingsModal
         isOpen={settingsOpen}
         settings={persisted.settings}
+        backupState={persisted}
+        onImportBackup={handleImportBackup}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={handleUpdateSettings}
         onOpenTutorial={() => setTutorialOpen(true)}
@@ -1922,7 +2352,31 @@ export default function App() {
         onDismiss={handleLevelUpDismiss}
       />
 
-      <PronunciationLessons isOpen={lessonsOpen} onClose={() => setLessonsOpen(false)} />
+      <Suspense fallback={null}>
+        {lessonsOpen && (
+          <PronunciationLessons
+            isOpen={lessonsOpen}
+            progress={persisted.lessons}
+            onMarkOpened={handleMarkLessonOpened}
+            onQuizPassed={handleLessonQuizPassed}
+            onClose={() => setLessonsOpen(false)}
+          />
+        )}
+        {flashcardsOpen && (
+          <FlashcardsModal
+            isOpen={flashcardsOpen}
+            savedWords={persisted.savedWords}
+            wordMistakes={openBeginnerMistakes(persisted, 'WORDS')}
+            onClose={() => setFlashcardsOpen(false)}
+            onRemoveSavedWord={(en) =>
+              setPersisted((prev) => ({
+                ...prev,
+                savedWords: prev.savedWords.filter((w) => w.en.toLowerCase() !== en.toLowerCase()),
+              }))
+            }
+          />
+        )}
+      </Suspense>
 
       <BeginnerMistakesModal
         isOpen={mistakesOpen && isBeginner}
@@ -1933,7 +2387,7 @@ export default function App() {
         onStartReview={handleStartBeginnerReview}
       />
 
-      {reviewDone && isBeginner && (
+      {reviewDone && (
         <div
           role="dialog"
           aria-modal="true"
@@ -1943,13 +2397,18 @@ export default function App() {
           <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-xl font-bold text-stone-900 dark:text-slate-50">סיימת את החזרה</h2>
             <p className="mt-2 text-sm leading-relaxed text-stone-700 dark:text-slate-300">
-              {openBeginnerMistakeList.length === 0
-                ? 'כל הטעויות נסגרו. כל הכבוד!'
-                : `נשארו ${openBeginnerMistakeList.length} פתוחים. עוד תשובה נכונה או שתיים ברצף וגם הם ייסגרו.`}
+              {isBeginner
+                ? openBeginnerMistakeList.length === 0
+                  ? 'כל הטעויות נסגרו. כל הכבוד!'
+                  : `נשארו ${openBeginnerMistakeList.length} פתוחים. עוד תשובה נכונה או שתיים ברצף וגם הם ייסגרו.`
+                : `עברת על ${reviewDone.started} שאלות. שאלות שענית עליהן נכון יחזרו בהמשך ברווחים גדלים.`}
             </p>
             <button
               type="button"
-              onClick={() => setReviewDone(null)}
+              onClick={() => {
+                setReviewDone(null);
+                if (!isBeginner) loadNextRandomStory();
+              }}
               className="mt-5 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white hover:bg-teal-800"
             >
               המשך לתרגל
@@ -1963,6 +2422,7 @@ export default function App() {
         mistakes={persisted.mistakes}
         onClose={() => setMistakesOpen(false)}
         onPracticeMistake={handlePracticeMistake}
+        onStartReviewSession={handleStartStoryReviewSession}
       />
 
       <VersionModal
