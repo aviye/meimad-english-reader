@@ -21,7 +21,19 @@ export interface Section {
   pairs?: Pair[];
   tipHe?: string;
 }
-export type CategoryId = 'letters' | 'endings' | 'advanced';
+export type CategoryId = 'grammar' | 'letters' | 'endings' | 'advanced';
+
+/** One authored question for a grammar lesson quiz. */
+export interface LessonQuizQuestion {
+  /** Hebrew instruction shown above the options. */
+  promptHe: string;
+  /** English sentence shown LTR, with ___ marking the gap. Empty when the question is about a word. */
+  sentenceEn?: string;
+  options: string[];
+  correctIndex: number;
+  explanationHe: string;
+}
+
 export interface PronLesson {
   id: string;
   categoryId: CategoryId;
@@ -29,9 +41,16 @@ export interface PronLesson {
   subtitleHe: string;
   sections: Section[];
   mistakesHe: string[];
+  /**
+   * Authored quiz. Grammar lessons write their own questions (each one a fresh
+   * sentence, never a practice item); pronunciation lessons leave this empty and
+   * get the generated listening quiz instead.
+   */
+  quiz?: LessonQuizQuestion[];
 }
 
 export const CATEGORIES: { id: CategoryId; titleHe: string; subtitleHe: string }[] = [
+  { id: 'grammar', titleHe: 'דקדוק ומבנה המשפט', subtitleHe: 'אותיות גדולות, חלקי דיבר, מילון, מילות שאלה, כינויים, משפחות מילים, תחיליות וסיומות, BE, HAVE וזמנים' },
   { id: 'letters', titleHe: 'כללי אותיות וצלילים', subtitleHe: 'C ו-G, Y בסוף מילה, Magic E, Bossy R, צמדי אותיות ומשפחות מילים' },
   { id: 'endings', titleHe: 'סיומות והגייה', subtitleHe: 's כ-ס׳ או ז׳, סיומת ed, תחיליות וסיומות' },
   { id: 'advanced', titleHe: 'קריאה מתקדמת', subtitleHe: 'אותיות שותקות, הברות, מילים מחוברות, דגש והגייה טבעית' },

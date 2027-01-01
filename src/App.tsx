@@ -277,6 +277,8 @@ export default function App() {
     () => !persisted.hasCompletedTutorial
   );
   const [summaryOpen, setSummaryOpen] = useState(false);
+  /** "What's new" opened on purpose from the tutorial, even after it was seen. */
+  const [newsForcedOpen, setNewsForcedOpen] = useState(false);
   const [peekingStory, setPeekingStory] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -420,8 +422,8 @@ export default function App() {
         ).length;
 
   const newsOpen =
-    persisted.hasCompletedTutorial &&
-    persisted.lastSeenNewsId !== LATEST_NEWS_ID &&
+    (newsForcedOpen ||
+      (persisted.hasCompletedTutorial && persisted.lastSeenNewsId !== LATEST_NEWS_ID)) &&
     !splashOpen &&
     !tutorialOpen &&
     !exam;
@@ -1402,6 +1404,7 @@ export default function App() {
   }, []);
 
   const handleCloseNews = useCallback(() => {
+    setNewsForcedOpen(false);
     setPersisted((prev) => ({ ...prev, lastSeenNewsId: LATEST_NEWS_ID }));
   }, []);
 
@@ -2206,7 +2209,14 @@ export default function App() {
           setTutorialOpen(true);
         }}
       />
-      <CoachMarkTour isOpen={tutorialOpen && !splashOpen} onClose={handleCloseTutorial} />
+      <CoachMarkTour
+        isOpen={tutorialOpen && !splashOpen}
+        onClose={handleCloseTutorial}
+        onOpenNews={() => {
+          handleCloseTutorial();
+          setNewsForcedOpen(true);
+        }}
+      />
 
       <StatsOverviewModal
         isOpen={statsOpen}

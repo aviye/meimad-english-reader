@@ -211,7 +211,7 @@ export function PronunciationQuiz({ lesson, slow, passedBefore, onPass }: Pronun
     <section className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4 dark:border-teal-800 dark:bg-slate-900">
       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-stone-500 dark:text-slate-400">
         <span>בוחן שמיעה</span>
-        <span className="font-num">
+        <span className="font-num" dir="ltr">
           {idx + 1} / {questions.length}
         </span>
       </div>
