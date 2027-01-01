@@ -50,6 +50,8 @@ interface SettingsModalProps {
   onRequestReset: () => void;
   onOpenVersion: () => void;
   mode: PracticeMode;
+  /** Reminder is Android-only, so the section is hidden in a browser. */
+  isNative?: boolean;
 }
 
 export function SettingsModal({
@@ -64,6 +66,7 @@ export function SettingsModal({
   onRequestReset,
   onOpenVersion,
   mode,
+  isNative = false,
 }: SettingsModalProps) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -308,6 +311,58 @@ export function SettingsModal({
                 })}
               </div>
             </div>
+
+            {isNative && (
+              <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">
+                      תזכורת יומית
+                    </p>
+                    <p className="text-xs text-stone-500 dark:text-slate-400">
+                      התראה בשעה שתבחר, כדי לא לשבור את רצף הימים
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.reminderEnabled}
+                    aria-label="תזכורת יומית"
+                    onClick={() => onUpdateSettings({ reminderEnabled: !settings.reminderEnabled })}
+                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
+                      settings.reminderEnabled ? 'bg-teal-700 dark:bg-teal-600' : 'bg-stone-300 dark:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className="absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all"
+                      style={{ left: settings.reminderEnabled ? 2 : 22 }}
+                    />
+                  </button>
+                </div>
+                {settings.reminderEnabled && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <label
+                      htmlFor="reminder-time"
+                      className="text-xs font-semibold text-stone-700 dark:text-slate-300"
+                    >
+                      שעה
+                    </label>
+                    <input
+                      id="reminder-time"
+                      type="time"
+                      value={`${String(settings.reminderHour).padStart(2, '0')}:${String(settings.reminderMinute).padStart(2, '0')}`}
+                      onChange={(e) => {
+                        const [h, m] = e.target.value.split(':').map((v) => Number(v));
+                        if (Number.isFinite(h) && Number.isFinite(m)) {
+                          onUpdateSettings({ reminderHour: h, reminderMinute: m });
+                        }
+                      }}
+                      className="font-num min-h-[40px] rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {mode === 'STORIES' && (
             <button

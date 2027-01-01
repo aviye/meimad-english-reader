@@ -81,6 +81,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   beginnerLevels: { WORDS: 'ALL', SENTENCES: 'ALL' },
   timeoutBehavior: 'mistake',
   dailyGoal: 10,
+  reminderEnabled: false,
+  reminderHour: 20,
+  reminderMinute: 0,
   contentType: 'MIXED',
   userName: null,
 };
@@ -279,6 +282,12 @@ function cleanBeginnerLevel(v: unknown): BeginnerLevelFilter {
   return v === 1 || v === 2 || v === 3 ? v : 'ALL';
 }
 
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  const n = Math.round(value);
+  return n < min ? min : n > max ? max : n;
+}
+
 function migrateSettings(merged: UserSettings, saved: Partial<UserSettings> | undefined): UserSettings {
   const savedLevels = (saved?.beginnerLevels ?? {}) as Partial<Record<BeginnerTrack, unknown>>;
   const withLevels: UserSettings = {
@@ -291,6 +300,9 @@ function migrateSettings(merged: UserSettings, saved: Partial<UserSettings> | un
       WORDS: cleanBeginnerLevel(savedLevels.WORDS),
       SENTENCES: cleanBeginnerLevel(savedLevels.SENTENCES),
     },
+    reminderEnabled: saved?.reminderEnabled === true,
+    reminderHour: clampInt(saved?.reminderHour, 0, 23, DEFAULT_SETTINGS.reminderHour),
+    reminderMinute: clampInt(saved?.reminderMinute, 0, 59, DEFAULT_SETTINGS.reminderMinute),
   };
   if (saved && saved.themeMode === undefined) {
     return { ...withLevels, themeMode: saved.darkMode ? 'dark' : 'system' };

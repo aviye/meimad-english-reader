@@ -22,6 +22,7 @@ function exerciseSecondsFor(storyTimerSeconds: number): number {
   return storyTimerSeconds > 0 ? Math.max(10, Math.round(storyTimerSeconds / 3)) : 0;
 }
 import { useStoryAudio, ttsRate } from './hooks/useStoryAudio';
+import { useDailyReminder } from './hooks/useDailyReminder';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import {
   beginnerIdPrefix,
@@ -422,6 +423,12 @@ export default function App() {
       : Object.values(persisted.beginnerMistakes).filter(
           (m) => m.kind === (persisted.settings.mode === 'WORDS' ? 'word' : 'sentence')
         ).length;
+
+  useDailyReminder({
+    enabled: persisted.settings.reminderEnabled,
+    hour: persisted.settings.reminderHour,
+    minute: persisted.settings.reminderMinute,
+  });
 
   const newsOpen =
     (newsForcedOpen ||
@@ -2353,6 +2360,7 @@ export default function App() {
         onOpenTutorial={() => setTutorialOpen(true)}
         onStartExam={openExamIntro}
         mode={persisted.settings.mode}
+        isNative={Capacitor.isNativePlatform() || otaPreview}
         onOpenVersion={() => {
           setSettingsOpen(false);
           setVersionOpen(true);

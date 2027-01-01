@@ -151,6 +151,11 @@ export interface UserSettings {
   timeoutBehavior: TimeoutBehavior;
   /** Daily goal in answered questions. 0 = no daily goal. */
   dailyGoal: number;
+  /** Local reminder at a fixed time. Android only; the time is device-local. */
+  reminderEnabled: boolean;
+  /** Hour 0-23 and minute 0-59 for the daily reminder. */
+  reminderHour: number;
+  reminderMinute: number;
   /** What the normal rotation serves (exam mode always mixes both). */
   contentType: ContentType;
   /** Name for the greeting. null = not asked yet, empty = skipped. */
