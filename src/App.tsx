@@ -41,6 +41,7 @@ import { TrackLevelPicker } from './components/TrackLevelPicker';
 import { BeginnerMistakesModal } from './components/BeginnerMistakesModal';
 import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
 import { StoryPickerModal } from './components/StoryPickerModal';
+import { ReminderPromptModal } from './components/ReminderPromptModal';
 import { ModeTabs } from './components/ModeTabs';
 const PronunciationLessons = lazy(() => import('./components/PronunciationLessons'));
 const FlashcardsModal = lazy(() =>
@@ -245,6 +246,7 @@ function AppInner({ stories }: { stories: Story[] }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const [storyPickerOpen, setStoryPickerOpen] = useState(false);
+  const [reminderPromptOpen, setReminderPromptOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
@@ -417,8 +419,37 @@ function AppInner({ stories }: { stories: Story[] }) {
     examIntroOpen ||
     examFinishOpen ||
     storyPickerOpen ||
+    reminderPromptOpen ||
     examResult !== null ||
     levelUpTarget !== null;
+
+  const reminderPromptEligible =
+    (Capacitor.isNativePlatform() || otaPreview) &&
+    !persisted.settings.reminderEnabled &&
+    !persisted.reminderPromptSeen;
+
+  // One offer, on the first launch where nothing else is on screen.
+  useEffect(() => {
+    if (!reminderPromptEligible) return;
+    if (splashOpen || tutorialOpen || newsOpen || exam) return;
+    const timer = setTimeout(() => setReminderPromptOpen(true), 900);
+    return () => clearTimeout(timer);
+  }, [reminderPromptEligible, splashOpen, tutorialOpen, newsOpen, exam]);
+
+  const dismissReminderPrompt = useCallback(() => {
+    setReminderPromptOpen(false);
+    setPersisted((prev) => ({ ...prev, reminderPromptSeen: true }));
+  }, []);
+
+  const acceptReminderPrompt = useCallback(() => {
+    setReminderPromptOpen(false);
+    setPersisted((prev) => ({
+      ...prev,
+      reminderPromptSeen: true,
+      settings: { ...prev.settings, reminderEnabled: true },
+    }));
+    setSettingsOpen(true);
+  }, []);
 
   const recordQuestionResult = useCallback(
     (result: StoryQuestionResult) => {
@@ -2200,6 +2231,12 @@ function AppInner({ stories }: { stories: Story[] }) {
       )}
 
       {/* Modals */}
+      <ReminderPromptModal
+        isOpen={reminderPromptOpen}
+        onAccept={acceptReminderPrompt}
+        onDismiss={dismissReminderPrompt}
+      />
+
       <StoryPickerModal
         isOpen={storyPickerOpen}
         stories={stories}

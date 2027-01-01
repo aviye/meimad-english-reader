@@ -38,6 +38,8 @@ export interface PersistedState {
   hasCompletedTutorial: boolean;
   /** Id of the last 'what's new' note the user saw (null = never). */
   lastSeenNewsId: string | null;
+  /** The one-time offer to turn the daily reminder on has been answered. */
+  reminderPromptSeen: boolean;
   /** Answers per local day (about 14 days kept). One shared counter for all tracks. */
   activity: Record<string, number>;
   /** Total answer time and count per practice mode. */
@@ -263,6 +265,7 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
   beginnerMastered: 0,
   hasCompletedTutorial: false,
   lastSeenNewsId: null,
+  reminderPromptSeen: false,
   activity: {},
   answerTime: {
     WORDS: { ms: 0, n: 0 },
@@ -356,6 +359,7 @@ export function normalizePersistedState(
         ? (parsed as { beginnerMastered: number }).beginnerMastered
         : 0,
     hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
+    reminderPromptSeen: (parsed as { reminderPromptSeen?: unknown }).reminderPromptSeen === true,
     lastSeenNewsId:
       typeof (parsed as { lastSeenNewsId?: unknown }).lastSeenNewsId === 'string'
         ? (parsed as { lastSeenNewsId: string }).lastSeenNewsId
