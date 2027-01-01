@@ -5,7 +5,6 @@ import {
   Layers,
   RotateCcw,
   Trash2,
-  Turtle,
   Volume2,
   X,
 } from 'lucide-react';
@@ -292,14 +291,6 @@ export function FlashcardsModal({
                 >
                   <Volume2 className="h-4 w-4 text-teal-700 dark:text-teal-400" />
                   השמע
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void speakText(current.en, true)}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <Turtle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-                  לאט
                 </button>
               </div>
 

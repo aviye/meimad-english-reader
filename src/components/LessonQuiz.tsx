@@ -5,7 +5,6 @@ import { speakText } from '../utils/speakOnce';
 
 interface Props {
   quiz: LessonQuizQuestion[];
-  slow: boolean;
   passedBefore: boolean;
   onPass: () => void;
 }
@@ -19,7 +18,7 @@ const dirFor = (text: string) => (HEBREW.test(text) ? 'rtl' : 'ltr');
  * Passing (60%) marks the lesson as mastered, exactly like the listening quiz does
  * for the pronunciation lessons.
  */
-export function LessonQuiz({ quiz, slow, passedBefore, onPass }: Props) {
+export function LessonQuiz({ quiz, passedBefore, onPass }: Props) {
   const [started, setStarted] = useState(false);
   const [idx, setIdx] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -139,7 +138,7 @@ export function LessonQuiz({ quiz, slow, passedBefore, onPass }: Props) {
           </p>
           <button
             type="button"
-            onClick={() => void speakText(spokenSentence(), slow)}
+            onClick={() => void speakText(spokenSentence())}
             aria-label="השמע את המשפט"
             title="השמע את המשפט"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-300 bg-white text-teal-700 hover:border-teal-600 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300"

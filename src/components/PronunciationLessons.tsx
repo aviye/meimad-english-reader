@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   GraduationCap,
   Lightbulb,
-  Turtle,
   Volume2,
 } from 'lucide-react';
 import { CATEGORIES, Ex, PRON_LESSONS, PronLesson, Section, getPronLesson } from '../data/pronunciation';
@@ -25,7 +24,7 @@ interface Props {
   onClose: () => void;
 }
 
-const WordButton = ({ ex, slow, playing, onPlay }: { ex: Ex; slow: boolean; playing: boolean; onPlay: () => void }) => (
+const WordButton = ({ ex, playing, onPlay }: { ex: Ex; playing: boolean; onPlay: () => void }) => (
   <button
     type="button"
     onClick={onPlay}
@@ -34,7 +33,7 @@ const WordButton = ({ ex, slow, playing, onPlay }: { ex: Ex; slow: boolean; play
         ? 'border-teal-500 bg-teal-50 dark:border-teal-400 dark:bg-teal-950/40'
         : 'border-stone-200 bg-white hover:border-teal-500/60 dark:border-slate-700 dark:bg-slate-800'
     }`}
-    aria-label={`השמע ${ex.en}${slow ? ' לאט' : ''}`}
+    aria-label={`השמע ${ex.en}`}
   >
     <Volume2 className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" />
     <span className="min-w-0" dir="ltr">
@@ -49,29 +48,28 @@ const WordButton = ({ ex, slow, playing, onPlay }: { ex: Ex; slow: boolean; play
   </button>
 );
 
-function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }: {
+function SectionView({ section, sectionIndex, playingKey, setPlayingKey }: {
   section: Section;
   sectionIndex: number;
-  slow: boolean;
   playingKey: string | null;
   setPlayingKey: Dispatch<SetStateAction<string | null>>;
 }) {
   const play = useCallback(
     (key: string, text: string) => {
       setPlayingKey(key);
-      speakText(text, slow).then(() => setPlayingKey((cur) => (cur === key ? null : cur)));
+      speakText(text).then(() => setPlayingKey((cur) => (cur === key ? null : cur)));
     },
-    [slow, setPlayingKey]
+    [setPlayingKey]
   );
   const playAll = useCallback(
     (key: string, items: Ex[]) => {
       speakSequence(
         items.map((i) => i.en),
-        slow,
+        false,
         (idx) => setPlayingKey(idx === null ? null : `${key}:${idx}`)
       );
     },
-    [slow, setPlayingKey]
+    [setPlayingKey]
   );
 
   return (
@@ -104,7 +102,6 @@ function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }:
                 <WordButton
                   key={ei}
                   ex={ex}
-                  slow={slow}
                   playing={playingKey === `${key}:${ei}`}
                   onPlay={() => play(`${key}:${ei}`, ex.en)}
                 />
@@ -119,9 +116,9 @@ function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }:
           <p className="text-xs font-bold text-teal-800 dark:text-teal-300">זוגות להשוואה</p>
           {section.pairs.map((pair, pi) => (
             <div key={pi} className="flex flex-wrap items-center gap-2">
-              <WordButton ex={pair.a} slow={slow} playing={playingKey === `s${sectionIndex}-p${pi}a`} onPlay={() => play(`s${sectionIndex}-p${pi}a`, pair.a.en)} />
+              <WordButton ex={pair.a} playing={playingKey === `s${sectionIndex}-p${pi}a`} onPlay={() => play(`s${sectionIndex}-p${pi}a`, pair.a.en)} />
               <span className="text-xs text-stone-400">מול</span>
-              <WordButton ex={pair.b} slow={slow} playing={playingKey === `s${sectionIndex}-p${pi}b`} onPlay={() => play(`s${sectionIndex}-p${pi}b`, pair.b.en)} />
+              <WordButton ex={pair.b} playing={playingKey === `s${sectionIndex}-p${pi}b`} onPlay={() => play(`s${sectionIndex}-p${pi}b`, pair.b.en)} />
               {pair.noteHe && <span className="text-[11px] text-stone-600 dark:text-slate-300">{pair.noteHe}</span>}
             </div>
           ))}
@@ -140,14 +137,10 @@ function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }:
 
 function LessonView({
   lesson,
-  slow,
-  setSlow,
   passedBefore,
   onQuizPassed,
 }: {
   lesson: PronLesson;
-  slow: boolean;
-  setSlow: (v: boolean) => void;
   passedBefore: boolean;
   onQuizPassed: () => void;
 }) {
@@ -162,21 +155,8 @@ function LessonView({
           {lesson.subtitleHe}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={() => setSlow(!slow)}
-        aria-pressed={slow}
-        className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold cursor-pointer ${
-          slow
-            ? 'border-teal-600 bg-teal-600 text-white'
-            : 'border-stone-200 bg-white text-stone-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-        }`}
-      >
-        <Turtle className="h-4 w-4" />
-        {slow ? 'הקראה איטית: פעילה' : 'הקראה איטית'}
-      </button>
       {lesson.sections.map((s, i) => (
-        <SectionView key={i} sectionIndex={i} section={s} slow={slow} playingKey={playingKey} setPlayingKey={setPlayingKey} />
+        <SectionView key={i} sectionIndex={i} section={s} playingKey={playingKey} setPlayingKey={setPlayingKey} />
       ))}
       <section className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-900 dark:bg-rose-950/20">
         <h3 className="flex items-center gap-2 text-base font-bold text-stone-900 dark:text-slate-50">
@@ -195,7 +175,6 @@ function LessonView({
         <LessonQuiz
           key={lesson.id}
           quiz={lesson.quiz}
-          slow={slow}
           passedBefore={passedBefore}
           onPass={onQuizPassed}
         />
@@ -203,7 +182,6 @@ function LessonView({
         <PronunciationQuiz
           key={lesson.id}
           lesson={lesson}
-          slow={slow}
           passedBefore={passedBefore}
           onPass={onQuizPassed}
         />
@@ -214,7 +192,6 @@ function LessonView({
 
 export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPassed, onClose }: Props) {
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const [slow, setSlow] = useState(false);
   /** Which tab of the learning sheet is open. */
   const [tab, setTab] = useState<'lessons' | 'course'>('lessons');
   /** Where the open lesson was opened from, so back returns there. */
@@ -377,8 +354,6 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
             <>
               <LessonView
                 lesson={lesson}
-                slow={slow}
-                setSlow={setSlow}
                 passedBefore={Boolean(progress.quizPassed[lesson.id])}
                 onQuizPassed={() => onQuizPassed(lesson.id)}
               />

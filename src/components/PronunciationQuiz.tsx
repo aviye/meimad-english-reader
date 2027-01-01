@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Award, CheckCircle2, RotateCcw, Turtle, Volume2, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, RotateCcw, Volume2, XCircle } from 'lucide-react';
 import type { PronLesson } from '../data/pronunciation';
 import { speakText } from '../utils/speakOnce';
 
@@ -90,12 +90,11 @@ function buildLessonQuiz(lesson: PronLesson): QuizQuestion[] {
 
 interface PronunciationQuizProps {
   lesson: PronLesson;
-  slow: boolean;
   passedBefore: boolean;
   onPass: () => void;
 }
 
-export function PronunciationQuiz({ lesson, slow, passedBefore, onPass }: PronunciationQuizProps) {
+export function PronunciationQuiz({ lesson, passedBefore, onPass }: PronunciationQuizProps) {
   const [attempt, setAttempt] = useState(0);
   const [started, setStarted] = useState(false);
   const [idx, setIdx] = useState(0);
@@ -115,7 +114,7 @@ export function PronunciationQuiz({ lesson, slow, passedBefore, onPass }: Pronun
     setChosen(null);
     setCorrectCount(0);
     setFinished(false);
-    void speakText(questions[0].target, slow);
+    void speakText(questions[0].target);
   };
 
   const restart = () => {
@@ -140,7 +139,7 @@ export function PronunciationQuiz({ lesson, slow, passedBefore, onPass }: Pronun
       const nextIdx = idx + 1;
       setIdx(nextIdx);
       setChosen(null);
-      void speakText(questions[nextIdx].target, slow);
+      void speakText(questions[nextIdx].target);
     } else {
       setFinished(true);
       if (correctCount >= passThreshold) {
@@ -226,14 +225,6 @@ export function PronunciationQuiz({ lesson, slow, passedBefore, onPass }: Pronun
         >
           <Volume2 className="h-4 w-4" />
           <span>השמע</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => void speakText(q.target, true)}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          <Turtle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-          <span>לאט</span>
         </button>
       </div>
       <div dir="ltr" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
