@@ -1,5 +1,18 @@
-import { useState } from 'react';
-import { Check, Pencil, CheckCircle2, HelpCircle, Moon, RotateCcw, Sliders, Sun, Volume2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  Pencil,
+  RotateCcw,
+  Sliders,
+  Upload,
+  Volume2,
+  X,
+} from 'lucide-react';
 import {
   CONTENT_TYPE_OPTIONS,
   DAILY_GOAL_OPTIONS,
@@ -10,6 +23,8 @@ import {
   UserSettings,
 } from '../types/story';
 import { daysUntil, isDue } from '../utils/progress';
+import { exportBackupFile, parseBackup, serializeBackup } from '../utils/backup';
+import type { PersistedState } from '../utils/storage';
 
 function completionSeconds(story: number): number {
   return Math.max(10, Math.round(story / 3));
@@ -26,6 +41,8 @@ function fmtTime(sec: number): string {
 interface SettingsModalProps {
   isOpen: boolean;
   settings: UserSettings;
+  backupState?: PersistedState;
+  onImportBackup?: (state: PersistedState) => void;
   onClose: () => void;
   onUpdateSettings: (partial: Partial<UserSettings>) => void;
   onOpenTutorial: () => void;
@@ -38,6 +55,8 @@ interface SettingsModalProps {
 export function SettingsModal({
   isOpen,
   settings,
+  backupState,
+  onImportBackup,
   onClose,
   onUpdateSettings,
   onOpenTutorial,
@@ -48,6 +67,10 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
+  const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   if (!isOpen) return null;
 
   const isCustomTimer = !TIMER_PRESETS.some((p) => p.seconds === settings.timerSeconds);
@@ -165,7 +188,7 @@ export function SettingsModal({
                     }`}
                   >
                     {preset.labelHe}
-                    {preset.seconds > 0 && settings.contentType !== 'STORIES' && (
+                    {mode === 'STORIES' && preset.seconds > 0 && settings.contentType !== 'STORIES' && (
                       <span className="mt-0.5 block text-[10px] font-normal opacity-80">
                         השלמה: {fmtTime(completionSeconds(preset.seconds))}
                       </span>
@@ -437,23 +460,6 @@ export function SettingsModal({
             />
           </div>
 
-          {mode !== 'STORIES' && (
-            <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 cursor-pointer dark:border-slate-800 dark:bg-slate-950/60">
-              <div>
-                <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">הקראה אוטומטית</p>
-                <p className="text-xs text-stone-500 dark:text-slate-400">
-                  המילה או המשפט מוקראים לבד כשהם מופיעים. כשזה כבוי, אפשר ללחוץ על "השמע" או על מילה.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.autoRead}
-                onChange={(e) => onUpdateSettings({ autoRead: e.target.checked })}
-                className="h-5 w-5 accent-teal-700 cursor-pointer"
-              />
-            </label>
-          )}
-
           <div>
             <p className="text-sm font-bold text-stone-800 dark:text-slate-200">מהירות הקראה</p>
             <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">באיזו מהירות להקריא באנגלית</p>
@@ -532,6 +538,117 @@ export function SettingsModal({
 
           <h3 className="border-b border-stone-200 pb-1.5 text-xs font-extrabold tracking-wide text-teal-800 dark:border-slate-800 dark:text-teal-300">נתונים</h3>
 
+          {backupState && onImportBackup && (
+            <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">גיבוי ושחזור התקדמות</p>
+              <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">
+                שמור קובץ גיבוי כדי להעביר את הניקוד, המילים השמורות, הרצפים והשיעורים למכשיר אחר
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await exportBackupFile(backupState);
+                      if (res === 'downloaded') setBackupFeedback('קובץ הגיבוי הורד למכשיר');
+                      else if (res === 'shared') setBackupFeedback('הגיבוי נשלח לשיתוף');
+                    } catch {
+                      setBackupFeedback('לא ניתן היה לייצא קובץ כרגע');
+                    }
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Download className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                  <span>ייצוא גיבוי</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(serializeBackup(backupState));
+                      setBackupFeedback('קוד הגיבוי הועתק ללוח');
+                    } catch {
+                      setBackupFeedback('לא ניתן להעתיק ללוח במכשיר זה');
+                    }
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <span>העתק כטקסט</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportOpen((o) => !o)}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Upload className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                  <span>ייבוא גיבוי</span>
+                </button>
+              </div>
+              {importOpen && (
+                <div className="mt-3 space-y-2 border-t border-stone-200 pt-3 dark:border-slate-800">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const text = await file.text();
+                      const res = parseBackup(text);
+                      if (!res.ok) {
+                        setBackupFeedback(res.errorHe);
+                        return;
+                      }
+                      onImportBackup(res.state);
+                      setImportOpen(false);
+                      setImportText('');
+                      setBackupFeedback('הגיבוי שוחזר בהצלחה!');
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-[40px] w-full rounded-xl border border-dashed border-teal-500 bg-teal-50/60 px-3 py-2 text-xs font-bold text-teal-800 cursor-pointer dark:bg-teal-950/30 dark:text-teal-300"
+                  >
+                    בחר קובץ גיבוי (.json)
+                  </button>
+                  <textarea
+                    dir="ltr"
+                    rows={3}
+                    value={importText}
+                    onChange={(e) => setImportText(e.target.value)}
+                    placeholder="Or paste backup JSON here..."
+                    className="w-full rounded-xl border border-stone-300 bg-white p-2 text-xs text-stone-800 outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = parseBackup(importText);
+                      if (!res.ok) {
+                        setBackupFeedback(res.errorHe);
+                        return;
+                      }
+                      onImportBackup(res.state);
+                      setImportOpen(false);
+                      setImportText('');
+                      setBackupFeedback('הגיבוי שוחזר בהצלחה!');
+                    }}
+                    className="min-h-[40px] w-full rounded-xl bg-teal-700 px-3 py-2 text-xs font-bold text-white cursor-pointer hover:bg-teal-800"
+                  >
+                    שחזר מהטקסט
+                  </button>
+                </div>
+              )}
+              {backupFeedback && (
+                <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-400">
+                  {backupFeedback}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="rounded-xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
             <p className="text-sm font-semibold text-stone-900 dark:text-slate-100">בדיקת עדכונים</p>
             <p className="mt-0.5 text-xs text-stone-500 dark:text-slate-400">ראה את גרסת האפליקציה ובדוק אם יש עדכון חדש</p>
@@ -593,6 +710,7 @@ interface MistakesReviewModalProps {
   mistakes: MistakeRecord[];
   onClose: () => void;
   onPracticeMistake: (mistake: MistakeRecord) => void;
+  onStartReviewSession?: (items: MistakeRecord[]) => void;
 }
 
 export function MistakesReviewModal({
@@ -600,14 +718,19 @@ export function MistakesReviewModal({
   mistakes,
   onClose,
   onPracticeMistake,
+  onStartReviewSession,
 }: MistakesReviewModalProps) {
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [showAll, setShowAll] = useState(false);
+
   if (!isOpen) return null;
 
   const now = Date.now();
   const sorted = [...mistakes].sort(
     (a, b) => Number(isDue(b, now)) - Number(isDue(a, now)) || (a.dueAt ?? 0) - (b.dueAt ?? 0)
   );
-  const dueCount = sorted.filter((m) => isDue(m, now)).length;
+  const dueItems = sorted.filter((m) => isDue(m, now));
+  const dueCount = dueItems.length;
 
   return (
     <div
@@ -615,8 +738,12 @@ export function MistakesReviewModal({
       role="dialog"
       aria-modal="true"
       aria-label="שאלות לחזרה"
+      onClick={onClose}
     >
-      <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+      <div
+        className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF9F5] p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-stone-900 dark:text-slate-100">
@@ -643,61 +770,96 @@ export function MistakesReviewModal({
               כל הכבוד! אין כרגע שאלות לחזרה
             </p>
             <p className="mt-1 text-sm text-stone-500 dark:text-slate-400">
-              המשך לתרגל סיפורים חדשים; טעויות עתידיות יישמרו כאן לחזרה נוחה.
+              המשך לתרגל סיפורים והשלמות משפט; טעויות עתידיות יישמרו כאן לחזרה נוחה.
             </p>
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            {dueCount > 0 && (
+            <div className="flex items-center gap-2">
+              {dueCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onStartReviewSession ? onStartReviewSession(dueItems) : onPracticeMistake(dueItems[0])
+                  }
+                  className="min-h-[46px] flex-1 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-700 cursor-pointer dark:bg-amber-700 dark:hover:bg-amber-600"
+                >
+                  התחל סבב חזרה ({dueCount} מוכנות)
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onPracticeMistake(sorted[0])}
-                className="min-h-[46px] w-full rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-700 cursor-pointer dark:bg-amber-700 dark:hover:bg-amber-600"
+                onClick={() => setShowAll((s) => !s)}
+                aria-pressed={showAll}
+                title={showAll ? 'הסתר את כל ההסברים' : 'הצג את כל ההסברים'}
+                className="inline-flex min-h-[46px] shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 cursor-pointer hover:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                התחל חזרה ({dueCount} מוכנות)
+                {showAll ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
-            )}
-            {sorted.map((m) => (
-              <div
-                key={`${m.storyId}_${m.questionId}`}
-                className="rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
-                      {m.storyTitleHe}
-                    </p>
-                    <p
-                      dir="ltr"
-                      className="font-reading text-sm font-semibold text-stone-900 dark:text-slate-100"
-                    >
-                      {m.promptEn}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onPracticeMistake(m)}
-                    className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
-                  >
-                    תרגל שאלה זו
-                  </button>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-stone-600 dark:text-slate-400">
-                  {m.explanationHe}
-                </p>
-                <p
-                  className={`mt-1.5 text-xs font-semibold ${
-                    isDue(m, now)
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-stone-500 dark:text-slate-400'
-                  }`}
+            </div>
+            {sorted.map((m) => {
+              const key = `${m.storyId}_${m.questionId}`;
+              const isOpenExp = showAll || Boolean(revealed[key]);
+              const isCompletion = m.kind === 'completion';
+              return (
+                <div
+                  key={key}
+                  className="rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60"
                 >
-                  {isDue(m, now)
-                    ? 'מוכנה לחזרה'
-                    : `תחזור בעוד ${daysUntil(m.dueAt ?? 0, now)} ימים`}
-                </p>
-              </div>
-            ))}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400">
+                        <span>{isCompletion ? 'השלמת משפט' : m.storyTitleHe}</span>
+                        {isCompletion && (
+                          <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                            השלמה
+                          </span>
+                        )}
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="font-reading text-sm font-semibold text-stone-900 dark:text-slate-100"
+                      >
+                        {m.promptEn}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onPracticeMistake(m)}
+                      className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
+                    >
+                      תרגל שאלה זו
+                    </button>
+                  </div>
+                  <div className="mt-2">
+                    {isOpenExp ? (
+                      <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-400">
+                        {m.explanationHe}
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setRevealed((prev) => ({ ...prev, [key]: true }))}
+                        className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer dark:text-teal-400"
+                      >
+                        הצג הסבר/רמז
+                      </button>
+                    )}
+                  </div>
+                  <p
+                    className={`mt-1.5 text-xs font-semibold ${
+                      isDue(m, now)
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-stone-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {isDue(m, now)
+                      ? 'מוכנה לחזרה'
+                      : `תחזור בעוד ${daysUntil(m.dueAt ?? 0, now)} ימים`}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

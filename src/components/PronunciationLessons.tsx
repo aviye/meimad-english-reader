@@ -1,21 +1,25 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, Check, ChevronLeft, GraduationCap, Lightbulb, Turtle, Volume2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Award,
+  Check,
+  ChevronLeft,
+  GraduationCap,
+  Lightbulb,
+  Turtle,
+  Volume2,
+} from 'lucide-react';
 import { CATEGORIES, Ex, PRON_LESSONS, PronLesson, Section, getPronLesson } from '../data/pronunciation';
+import { LessonProgress } from '../types/story';
 import { speakSequence, speakText, stopSpeaking } from '../utils/speakOnce';
-
-const STORAGE_KEY = 'meimad_english_lessons_v1';
-
-function loadOpened(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-  } catch {
-    return {};
-  }
-}
+import { PronunciationQuiz } from './PronunciationQuiz';
 
 interface Props {
   isOpen: boolean;
+  progress: LessonProgress;
+  onMarkOpened: (id: string) => void;
+  onQuizPassed: (id: string) => void;
   onClose: () => void;
 }
 
@@ -53,7 +57,6 @@ function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }:
   const play = useCallback(
     (key: string, text: string) => {
       setPlayingKey(key);
-      // Clear only if this word is still the highlighted one (a newer tap may have replaced it).
       speakText(text, slow).then(() => setPlayingKey((cur) => (cur === key ? null : cur)));
     },
     [slow, setPlayingKey]
@@ -133,7 +136,19 @@ function SectionView({ section, sectionIndex, slow, playingKey, setPlayingKey }:
   );
 }
 
-function LessonView({ lesson, slow, setSlow }: { lesson: PronLesson; slow: boolean; setSlow: (v: boolean) => void }) {
+function LessonView({
+  lesson,
+  slow,
+  setSlow,
+  passedBefore,
+  onQuizPassed,
+}: {
+  lesson: PronLesson;
+  slow: boolean;
+  setSlow: (v: boolean) => void;
+  passedBefore: boolean;
+  onQuizPassed: () => void;
+}) {
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   return (
     <div className="space-y-4">
@@ -174,14 +189,20 @@ function LessonView({ lesson, slow, setSlow }: { lesson: PronLesson; slow: boole
           ))}
         </ul>
       </section>
+      <PronunciationQuiz
+        key={lesson.id}
+        lesson={lesson}
+        slow={slow}
+        passedBefore={passedBefore}
+        onPass={onQuizPassed}
+      />
     </div>
   );
 }
 
-export function PronunciationLessons({ isOpen, onClose }: Props) {
+export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPassed, onClose }: Props) {
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
-  const [opened, setOpened] = useState<Record<string, boolean>>(loadOpened);
 
   useEffect(() => {
     if (!isOpen) {
@@ -193,15 +214,7 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
   const openLesson = (id: string) => {
     stopSpeaking();
     setLessonId(id);
-    setOpened((prev) => {
-      const next = { ...prev, [id]: true };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* storage is optional */
-      }
-      return next;
-    });
+    onMarkOpened(id);
   };
 
   const backRef = useRef<() => void>(() => {});
@@ -216,6 +229,8 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
   const lesson = lessonId ? getPronLesson(lessonId) : undefined;
   const idx = lesson ? PRON_LESSONS.findIndex((l) => l.id === lesson.id) : -1;
   const next = idx >= 0 ? PRON_LESSONS[idx + 1] : undefined;
+  const passedCount = PRON_LESSONS.filter((l) => progress.quizPassed[l.id]).length;
+  const openedCount = PRON_LESSONS.filter((l) => progress.opened[l.id]).length;
 
   const back = () => {
     stopSpeaking();
@@ -253,9 +268,16 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
         <div className="mx-auto max-w-2xl space-y-5" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
           {!lesson && (
             <>
-              <p className="text-sm leading-relaxed text-stone-700 dark:text-slate-300">
-                שיעורים קצרים על כללי קריאה והגייה. לחץ על כל מילה כדי לשמוע אותה. שיעור שפתחת מסומן בוי.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm leading-relaxed text-stone-700 dark:text-slate-300">
+                  שיעורים קצרים על כללי קריאה והגייה. לחץ על כל מילה כדי לשמוע אותה, ובסוף כל שיעור מחכה בוחן שמיעה קצר.
+                </p>
+                <div className="flex flex-wrap gap-3 text-xs font-semibold text-stone-600 dark:text-slate-300">
+                  <span>נפתחו: <strong className="font-num text-teal-700 dark:text-teal-400">{openedCount}/{PRON_LESSONS.length}</strong></span>
+                  <span>·</span>
+                  <span>בוחן הושלם: <strong className="font-num text-emerald-700 dark:text-emerald-400">{passedCount}/{PRON_LESSONS.length}</strong></span>
+                </div>
+              </div>
               {CATEGORIES.map((cat) => {
                 const lessons = PRON_LESSONS.filter((l) => l.categoryId === cat.id);
                 return (
@@ -264,27 +286,36 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
                       <h2 className="text-base font-bold text-stone-900 dark:text-slate-50">{cat.titleHe}</h2>
                       <p className="text-xs text-stone-600 dark:text-slate-400">{cat.subtitleHe}</p>
                     </div>
-                    {lessons.map((l) => (
-                      <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => openLesson(l.id)}
-                        className="flex w-full items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3 text-start cursor-pointer hover:border-teal-500/60 dark:border-slate-700 dark:bg-slate-900"
-                      >
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                            opened[l.id] ? 'bg-teal-600 text-white' : 'bg-stone-100 text-transparent dark:bg-slate-800'
-                          }`}
+                    {lessons.map((l) => {
+                      const passed = Boolean(progress.quizPassed[l.id]);
+                      const isOpened = Boolean(progress.opened[l.id]);
+                      return (
+                        <button
+                          key={l.id}
+                          type="button"
+                          onClick={() => openLesson(l.id)}
+                          className="flex w-full items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3 text-start cursor-pointer hover:border-teal-500/60 dark:border-slate-700 dark:bg-slate-900"
                         >
-                          <Check className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold text-stone-900 dark:text-slate-50">{l.titleHe}</span>
-                          <span className="block text-xs text-stone-600 dark:text-slate-400">{l.subtitleHe}</span>
-                        </span>
-                        <ChevronLeft className="h-4 w-4 shrink-0 text-stone-400" />
-                      </button>
-                    ))}
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                              passed
+                                ? 'bg-emerald-600 text-white'
+                                : isOpened
+                                ? 'bg-teal-600 text-white'
+                                : 'bg-stone-100 text-transparent dark:bg-slate-800'
+                            }`}
+                            title={passed ? 'בוחן הושלם' : isOpened ? 'נפתח' : ''}
+                          >
+                            {passed ? <Award className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold text-stone-900 dark:text-slate-50">{l.titleHe}</span>
+                            <span className="block text-xs text-stone-600 dark:text-slate-400">{l.subtitleHe}</span>
+                          </span>
+                          <ChevronLeft className="h-4 w-4 shrink-0 text-stone-400" />
+                        </button>
+                      );
+                    })}
                   </div>
                 );
               })}
@@ -293,7 +324,13 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
 
           {lesson && (
             <>
-              <LessonView lesson={lesson} slow={slow} setSlow={setSlow} />
+              <LessonView
+                lesson={lesson}
+                slow={slow}
+                setSlow={setSlow}
+                passedBefore={Boolean(progress.quizPassed[lesson.id])}
+                onQuizPassed={() => onQuizPassed(lesson.id)}
+              />
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
@@ -325,4 +362,4 @@ export function PronunciationLessons({ isOpen, onClose }: Props) {
     </div>
   );
 }
-
+export default PronunciationLessons;

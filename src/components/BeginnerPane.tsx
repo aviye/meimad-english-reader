@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Bookmark, Volume2 } from 'lucide-react';
 import { CompletionOutcome, PresentedCompletion } from '../types/story';
 
 interface BeginnerPaneProps {
@@ -8,12 +7,11 @@ interface BeginnerPaneProps {
   fontScale: number;
   onSelectOption: (idx: number) => void;
   onContinue: () => void;
-  /** Reads English text aloud (a word or a whole sentence). */
-  autoRead: boolean;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
   /** Set during a mistakes review session, e.g. 'חזרה על טעויות 2/5'. */
   reviewLabel?: string;
   onExitReview?: () => void;
-  onToggleAutoRead: () => void;
   onSpeak: (text: string) => void;
 }
 
@@ -34,10 +32,10 @@ export function BeginnerPane({
   fontScale,
   onSelectOption,
   onContinue,
-  autoRead,
+  isSaved = false,
+  onToggleSave,
   reviewLabel,
   onExitReview,
-  onToggleAutoRead,
   onSpeak,
 }: BeginnerPaneProps) {
   const answered = outcome.status !== 'unanswered';
@@ -45,17 +43,10 @@ export function BeginnerPane({
   const mainSize = Math.round((isWord ? 52 : 34) * fontScale);
   const optionSize = Math.round(22 * fontScale);
 
-  // Read the item aloud when it appears (unless the user turned auto-read off).
-  useEffect(() => {
-    if (!autoRead) return;
-    onSpeak(exercise.sentence);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id]);
-
   const pieces = splitWithClue(exercise.sentence, exercise.clue);
 
   return (
-    <section className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+    <section data-answer-surface className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
       {reviewLabel && (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <span>{reviewLabel}</span>
@@ -105,24 +96,27 @@ export function BeginnerPane({
             type="button"
             onClick={() => onSpeak(exercise.sentence)}
             aria-label="השמע שוב"
-            className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
+            className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-bold text-white cursor-pointer active:scale-95 dark:bg-teal-600"
           >
+            <Volume2 className="h-5 w-5" />
             <span>השמע</span>
           </button>
-          <button
-            type="button"
-            onClick={onToggleAutoRead}
-            aria-pressed={autoRead}
-            aria-label={autoRead ? 'הקראה אוטומטית פועלת, לחץ להשתקה' : 'הקראה אוטומטית כבויה, לחץ להפעלה'}
-            title={autoRead ? 'הקראה אוטומטית פועלת' : 'הקראה אוטומטית כבויה'}
-            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
-              autoRead
-                ? 'border-teal-700 text-teal-800 dark:border-teal-500 dark:text-teal-300'
-                : 'border-stone-300 text-stone-500 dark:border-slate-600 dark:text-slate-400'
-            }`}
-          >
-            {autoRead ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-          </button>
+          {isWord && onToggleSave && (
+            <button
+              type="button"
+              onClick={onToggleSave}
+              aria-pressed={isSaved}
+              aria-label={isSaved ? 'הסר מהכרטיסיות' : 'שמור לכרטיסיות'}
+              title={isSaved ? 'נשמר לכרטיסיות' : 'שמור לכרטיסיות'}
+              className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
+                isSaved
+                  ? 'border-amber-500 bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                  : 'border-stone-300 text-stone-500 dark:border-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <Bookmark className={`h-5 w-5 ${isSaved ? 'fill-current' : ''}`} />
+            </button>
+          )}
         </div>
         {!isWord && (
           <p className="text-xs text-stone-500 dark:text-slate-400">אפשר ללחוץ גם על כל מילה כדי לשמוע אותה</p>

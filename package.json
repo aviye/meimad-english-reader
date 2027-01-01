@@ -11,7 +11,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "validate": "tsx scripts/validate-data.ts",
-    "test:ota": "tsx scripts/test-ota.ts"
+    "test:ota": "tsx scripts/test-ota.ts",
+    "test:core": "tsx scripts/test-core.ts"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^8.0.2",

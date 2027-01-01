@@ -110,3 +110,11 @@ export function beginnerItemLabel(id: string): { en: string; he: string } | null
   const s = BEGINNER_SENTENCES.find((x) => x.id === id);
   return s ? { en: s.en, he: s.he } : null;
 }
+
+/** Difficulty level (1..3) of a beginner word or sentence id. */
+export function beginnerItemLevel(id: string): 1 | 2 | 3 | undefined {
+  const w = BEGINNER_WORDS.find((x) => x.id === id);
+  if (w) return w.lvl;
+  const s = BEGINNER_SENTENCES.find((x) => x.id === id);
+  return s?.lvl;
+}

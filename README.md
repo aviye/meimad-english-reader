@@ -3,7 +3,7 @@
 # מימ"ד אנגלית
 
 אפליקציה לאנדרואיד לאימון קריאה והבנת הנקרא באנגלית, בעברית ובכיוון ימין לשמאל.
-מיועדת לתלמידים שמתכוננים לבחינות באנגלית, ולכל מי שרוצה לתרגל קריאה יום יום, בקצב שלו.
+מיועדת לתלמידים שמתכוננים לבחינות באנגלית, למתחילים, ולכל מי שרוצה לתרגל יום יום, בקצב שלו.
 
 <p align="center">
 <img src="docs/screenshots/1-story.png" width="180" alt="סיפור וקריאה">
@@ -25,23 +25,27 @@
 מתקינים את האפליקציה פעם אחת. מכאן והלאה העדכונים מגיעים לבד.
 בכל פתיחה האפליקציה בודקת אם יש גרסה חדשה, מורידה אותה ברקע ומתקינה אותה בפתיחה הבאה.
 אפשר גם ללחוץ על "לחץ לרענון" בהודעה שמופיעה ולקבל את העדכון מיד.
+במסך הגרסה אפשר גם להצטרף לערוץ **בטא** כדי לקבל שיפורים ניסיוניים מוקדם יותר.
 ההתקדמות, ההגדרות והסטטיסטיקות נשמרות בכל עדכון.
 
 כל עדכון נבדק לפני ההתקנה: החתימה והסכום הבדוק (SHA-256) חייבים להתאים, ועדכון פגום לא מותקן.
-שינוי שדורש גרסת אנדרואיד חדשה, כמו הרשאה חדשה, יגיע כקובץ APK חדש להתקנה ידנית.
+שינוי שדורש גרסת אנדרואיד חדשה, כמו הרשאה חדשה או תוסף native חדש, יגיע כקובץ APK חדש להתקנה ידנית.
 
 ## מה יש באפליקציה
 
-- **סיפורים קצרים** באנגלית עם שאלות הבנה, ב-4 רמות קושי: קצרים וקלים מאוד, מילים קלות מאוד, מילים קלות, ורגיל.
-- **השלמת משפטים** עם ארבע אפשרויות ומשוב מיידי.
-- **סימולציית מבחן** עם שעון, בלי רמזים, וסיכום בסוף.
-- **טיימר** לכל סיפור, אפשר גם לעבוד בלי הגבלת זמן.
-- **שאלות לחזרה**: טעויות חוזרות לתרגול עד שהן נקלטות.
-- **התקדמות**: אחוז דיוק, רצף ימים, שיא אישי, ותמונת סיכום לשיתוף.
-- **יעד יומי** שאפשר להתאים אישית.
-- **הקראה** בקול של הסיפורים והמשפטים.
-- **מצב כהה** ופריסה מותאמת לטלפון.
-- אפשר להתחיל בלי להירשם, וכל הנתונים נשארים במכשיר.
+- **3 מסלולי תרגול** עם רמת קושי עצמאית לכל מסלול:
+  - **מילים** (1,300+ מילים ב-3 רמות: בסיסי, בינוני, מתקדם) עם כפתור השמעה לכל מילה.
+  - **משפטים** (220+ משפטים קצרים ב-3 רמות) עם לחיצה על כל מילה לשמיעה.
+  - **סיפורים קצרים** (325 סיפורים ב-4 רמות: קצרים וקלים מאוד, מילים קלות מאוד, מילים קלות, ורגיל) עם סינון לפי נושא.
+- **השלמת משפטים** (246 תרגילים) עם ארבע אפשרויות, הקראה, משוב מיידי ושמירת טעויות.
+- **20 שיעורי קריאה והגייה** ב-3 קטגוריות: הסברים בעברית, דוגמאות להשמעה, זוגות להשוואה, הקראה איטית ו**בוחן שמיעה קצר** בסוף כל שיעור.
+- **כרטיסיות תרגול (Flashcards)** למילים ששמרת מסיפורים, למילים שטעית בהן, או לחפיסה אקראית.
+- **הקראה בקול** של סיפורים, הקשה על כל מילה בסיפור לשמיעתה, והתחלת הקראה מכל משפט.
+- **סימולציית מבחן** של 25 דקות עם שעון, סימון שאלות לבדיקה וסיכום מפורט בסוף.
+- **חזרה מרווחת על טעויות** (בסיפורים, בהשלמות משפט, במילים ובמשפטים) עם סבבי חזרה רציפים והסתרת פירושים/רמזים עד ללחיצה.
+- **התקדמות וסטטיסטיקה**: אחוז דיוק, ביצועים לפי רמה ונושא, פעילות ב-7 הימים האחרונים, רצף ימים, שיא אישי ותמונת סיכום לשיתוף.
+- **יעד יומי**, **טיימר** לכל סיפור/תרגיל, **קיצורי מקלדת** בדסקטופ, **מצב כהה** או לפי הגדרות המכשיר.
+- **גיבוי ושחזור (JSON)** מתוך ההגדרות — כל הנתונים נשארים במכשיר בלי הרשמה.
 
 </div>
 
@@ -49,11 +53,17 @@
 
 ## English
 
-**Meimad English** is a Hebrew (RTL) Android app for practicing English reading comprehension.
-It has 325 short stories in 4 difficulty levels, 977 questions, 246 sentence-completion exercises,
-a timed exam simulation, a spaced-repetition list for mistakes, progress stats, a daily goal,
-text-to-speech and dark mode. Everything is stored on the device.
+**Meimad English** is a Hebrew (RTL) Android app for practicing English reading comprehension and vocabulary.
+It includes:
+
+- **3 practice tracks** with independent difficulty pickers: **Words** (1,300+ across 3 levels), **Sentences** (220+ across 3 levels), and **Stories** (325 short stories across 4 difficulty levels, 977 questions) with topic filtering.
+- **Sentence completions** (246 exercises) with TTS read-aloud and spaced-repetition mistake tracking.
+- **20 Pronunciation lessons** in 3 categories with Hebrew-letter hints, slow audio, contrast pairs, and a short interactive listening quiz at the end of each lesson.
+- **Flashcards** for words bookmarked from stories, open word mistakes, or random practice sets.
+- **Interactive audio**: tap any word inside a story to hear it, start narration from any sentence, and toggle slow playback inline.
+- **Timed 25-minute exam simulation**, flagging, progress analytics by level and category, daily goal, streak tracking, shareable summary image, dark mode, keyboard shortcuts, and JSON backup/restore.
+
+Everything is stored locally on the device.
 
 **Install:** download `meimad-english.apk` from the [latest release](https://github.com/aviye/meimad-english-reader/releases/tag/latest).
-After the first install, web-layer updates are delivered automatically as signed, checksum-verified bundles.
-Changes that need native code (new permissions or plugins) ship as a new APK.
+After the first install, web-layer updates are delivered automatically as signed, checksum-verified OTA bundles (with an optional beta channel). Changes that need native code ship as a new APK.

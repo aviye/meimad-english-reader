@@ -1,7 +1,18 @@
-import { LevelFilter, MistakeRecord, PracticeMode, StoryLevel } from '../types/story';
+import {
+  BeginnerLevel,
+  BucketStats,
+  LevelFilter,
+  MistakeRecord,
+  PracticeMode,
+  SavedWord,
+  StoryLevel,
+} from '../types/story';
 import { PersistedState } from './storage';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Sentinel storyId used for story-track sentence completions stored in mistakes[]. */
+export const COMPLETION_STORY_ID = '__completion__';
 
 /** Days until the next review after the 1st, 2nd and 3rd correct review. */
 export const REVIEW_INTERVAL_DAYS = [1, 3, 7];
@@ -51,16 +62,30 @@ export function activeDayStreak(daily: PersistedState['daily'], now: number): nu
     : 0;
 }
 
+export interface TrackAnswerMeta {
+  storyLevel?: StoryLevel;
+  category?: string;
+  beginnerLevel?: BeginnerLevel;
+}
+
+function bumpBucket(b: BucketStats | undefined, correct: boolean): BucketStats {
+  return {
+    answered: (b?.answered ?? 0) + 1,
+    correct: (b?.correct ?? 0) + (correct ? 1 : 0),
+  };
+}
+
 /**
- * Updates the daily goal / day streak and the level-up window after one
- * answered question. Pure: returns a new state.
+ * Updates the daily goal / day streak, level-up window, and optional accuracy
+ * breakdown buckets after one answered question. Pure: returns a new state.
  */
 export function trackAnswer(
   prev: PersistedState,
   correct: boolean,
   now: number = Date.now(),
   mode: PracticeMode = 'STORIES',
-  timeMs?: number
+  timeMs?: number,
+  meta?: TrackAnswerMeta
 ): PersistedState {
   const today = localDateKey(now);
   const yesterday = localDateKey(now - DAY_MS);
@@ -114,7 +139,46 @@ export function trackAnswer(
     const t = prev.answerTime[mode];
     answerTime = { ...prev.answerTime, [mode]: { ms: t.ms + timeMs, n: t.n + 1 } };
   }
-  return { ...prev, daily, levelProgress, modeProgress, activity, answerTime };
+
+  let statsByStoryLevel = prev.statsByStoryLevel;
+  if (meta?.storyLevel) {
+    statsByStoryLevel = {
+      ...statsByStoryLevel,
+      [meta.storyLevel]: bumpBucket(statsByStoryLevel[meta.storyLevel], correct),
+    };
+  }
+
+  let statsByCategory = prev.statsByCategory;
+  if (meta?.category?.trim()) {
+    const key = meta.category.trim();
+    statsByCategory = {
+      ...statsByCategory,
+      [key]: bumpBucket(statsByCategory[key], correct),
+    };
+  }
+
+  let statsByBeginnerLevel = prev.statsByBeginnerLevel;
+  if ((mode === 'WORDS' || mode === 'SENTENCES') && meta?.beginnerLevel) {
+    statsByBeginnerLevel = {
+      ...statsByBeginnerLevel,
+      [mode]: {
+        ...statsByBeginnerLevel[mode],
+        [meta.beginnerLevel]: bumpBucket(statsByBeginnerLevel[mode][meta.beginnerLevel], correct),
+      },
+    };
+  }
+
+  return {
+    ...prev,
+    daily,
+    levelProgress,
+    modeProgress,
+    activity,
+    answerTime,
+    statsByStoryLevel,
+    statsByBeginnerLevel,
+    statsByCategory,
+  };
 }
 
 /** Answers per day for the last 7 days, oldest first. */
@@ -182,6 +246,36 @@ export function advanceMistakes(
   return out;
 }
 
+/** Records a wrong or correct answer on a story-track sentence completion mistake entry. */
+export function recordCompletionMistake(
+  mistakes: MistakeRecord[],
+  exercise: { id: string; sentence: string; options: string[]; correctIndex: number; explanationHe: string },
+  selectedOptionText: string,
+  correct: boolean,
+  now: number = Date.now()
+): MistakeRecord[] {
+  if (correct) {
+    return advanceMistakes(mistakes, COMPLETION_STORY_ID, exercise.id, now);
+  }
+  const entry: MistakeRecord = {
+    storyId: COMPLETION_STORY_ID,
+    storyTitleHe: 'השלמת משפט',
+    questionId: exercise.id,
+    kind: 'completion',
+    completionId: exercise.id,
+    promptEn: exercise.sentence,
+    wrongOptionText: selectedOptionText,
+    correctOptionText: exercise.options[exercise.correctIndex] ?? '',
+    explanationHe: exercise.explanationHe,
+    timestamp: now,
+    ...newMistakeFields(now),
+  };
+  return [
+    entry,
+    ...mistakes.filter((m) => !(m.storyId === COMPLETION_STORY_ID && m.questionId === exercise.id)),
+  ];
+}
+
 export function daysUntil(dueAt: number, now: number): number {
   return Math.max(1, Math.ceil((dueAt - now) / DAY_MS));
 }
@@ -240,4 +334,36 @@ export function openBeginnerMistakes(
   return Object.values(state.beginnerMistakes)
     .filter((m) => m.kind === kind)
     .sort((a, b) => b.wrongCount - a.wrongCount || b.lastWrongAt - a.lastWrongAt);
+}
+
+/** Adds or removes a word from the user's saved vocabulary list (case-insensitive by English word). */
+export function toggleSavedWord(
+  savedWords: SavedWord[],
+  word: { en: string; he: string; storyId?: string },
+  now: number = Date.now()
+): SavedWord[] {
+  const en = word.en.trim();
+  const he = word.he.trim();
+  if (!en || !he) return savedWords;
+  const key = en.toLowerCase();
+  if (savedWords.some((w) => w.en.toLowerCase() === key)) {
+    return savedWords.filter((w) => w.en.toLowerCase() !== key);
+  }
+  return [{ en, he, storyId: word.storyId, addedAt: now }, ...savedWords];
+}
+
+export function isWordSaved(savedWords: SavedWord[], en: string): boolean {
+  const key = en.trim().toLowerCase();
+  return savedWords.some((w) => w.en.toLowerCase() === key);
+}
+
+/** Removes items from `seenIds` that belong to `poolIds`, leaving all other tracks intact. */
+export function resetSeenForPool(seenIds: string[], poolIds: Iterable<string>): string[] {
+  const pool = new Set(poolIds);
+  return seenIds.filter((id) => !pool.has(id));
+}
+
+export function bucketAccuracy(b: BucketStats | undefined): number | null {
+  if (!b || b.answered === 0) return null;
+  return Math.round((b.correct / b.answered) * 100);
 }

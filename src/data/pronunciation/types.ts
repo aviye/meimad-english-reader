@@ -33,13 +33,13 @@ export interface PronLesson {
 
 export const CATEGORIES: { id: CategoryId; titleHe: string; subtitleHe: string }[] = [
   { id: 'letters', titleHe: 'כללי אותיות וצלילים', subtitleHe: 'C ו-G, Y בסוף מילה, Magic E, Bossy R, צמדי אותיות ומשפחות מילים' },
-  { id: 'endings', titleHe: 'סיומות והגייה', subtitleHe: 's כ-/s/ או /z/, סיומת ed, תחיליות וסיומות' },
+  { id: 'endings', titleHe: 'סיומות והגייה', subtitleHe: 's כ-ס׳ או ז׳, סיומת ed, תחיליות וסיומות' },
   { id: 'advanced', titleHe: 'קריאה מתקדמת', subtitleHe: 'אותיות שותקות, הברות, מילים מחוברות, דגש והגייה טבעית' },
 ];
 
 /**
  * Compact authoring helpers. A word is written "en", "en=note" or "en|split=note":
- *   g('label', 'city=/ˈsɪti/, window|win·dow')
+ *   g('label', 'city=סִיטִי; window|win·dow')
  */
 function ex(spec: string): Ex {
   const [head, ...noteParts] = spec.split('=');

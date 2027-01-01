@@ -76,10 +76,31 @@ export interface MistakeRecord {
   correctOptionText: string;
   explanationHe: string;
   timestamp: number;
+  /** 'story' (default for legacy saves) or 'completion' for story-track sentence completions. */
+  kind?: 'story' | 'completion';
+  /** Set when kind === 'completion'. */
+  completionId?: string;
   /** Spaced repetition: number of correct reviews in a row (0 = new mistake). */
   box?: number;
   /** Spaced repetition: time (ms) when the question is ready for review again. */
   dueAt?: number;
+}
+
+export interface SavedWord {
+  en: string;
+  he: string;
+  storyId?: string;
+  addedAt: number;
+}
+
+export interface LessonProgress {
+  opened: Record<string, boolean>;
+  quizPassed: Record<string, boolean>;
+}
+
+export interface BucketStats {
+  answered: number;
+  correct: number;
 }
 
 /** Mistake tracking for words and sentences. Leaves the list after 2 correct answers in a row. */
@@ -113,11 +134,11 @@ export interface UserSettings {
   mode: PracticeMode;
   /** Speech speed for read-aloud (1 = normal). */
   ttsRate: number;
-  /** Words/sentences: read the item aloud automatically when it appears. */
-  autoRead: boolean;
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;
+  /** Story topic filter ('ALL' or a categoryHe value). */
+  storyCategoryFilter: string;
   /** Difficulty chosen separately for the words and the sentences track. */
   beginnerLevels: Record<BeginnerTrack, BeginnerLevelFilter>;
   /** What happens to an unanswered question when the story timer runs out. */
