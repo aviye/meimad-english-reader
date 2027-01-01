@@ -65,6 +65,7 @@ import {
   UserSettings,
 } from './types/story';
 import { prepareCompletion, preparePresentedStory } from './utils/shuffle';
+import { getStoriesByLevel, pickRandomStory } from './utils/storyPool';
 import { playFeedbackSound } from './utils/soundFeedback';
 import {
   activeDayStreak,
@@ -124,19 +125,6 @@ import {
   StreakCelebrationModal,
   SupportiveBreakModal,
 } from './components/GameplayModals';
-
-function getStoriesByLevel(
-  stories: Story[],
-  levelFilter: LevelFilter,
-  categoryFilter: string = 'ALL'
-): Story[] {
-  const byLevel =
-    levelFilter === 'ALL' ? stories : stories.filter((s) => s.level === levelFilter);
-  const levelPool = byLevel.length > 0 ? byLevel : stories;
-  if (categoryFilter === 'ALL') return levelPool;
-  const byCat = levelPool.filter((s) => s.categoryHe === categoryFilter);
-  return byCat.length > 0 ? byCat : levelPool;
-}
 
 const ALL_COMPLETION_IDS = SENTENCE_COMPLETIONS.map((c) => c.id);
 
@@ -199,39 +187,6 @@ function pickRandomCompletion(
   if (resetSeen) candidates = pool;
   const item = candidates[Math.floor(Math.random() * candidates.length)];
   return { item, resetSeen };
-}
-
-function pickRandomStory(
-  stories: Story[],
-  seenIds: string[],
-  allowRepeats: boolean,
-  levelFilter: LevelFilter,
-  excludeStoryId?: string,
-  categoryFilter: string = 'ALL'
-): { story: Story | null; cycleCompleted: boolean } {
-  const poolByLevel = getStoriesByLevel(stories, levelFilter, categoryFilter);
-  const seenSet = new Set(seenIds);
-  const unseen = poolByLevel.filter((s) => !seenSet.has(s.id));
-
-  if (unseen.length > 0) {
-    const candidates =
-      unseen.length > 1 && excludeStoryId
-        ? unseen.filter((s) => s.id !== excludeStoryId)
-        : unseen;
-    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    return { story: chosen, cycleCompleted: false };
-  }
-
-  if (!allowRepeats) {
-    return { story: null, cycleCompleted: true };
-  }
-
-  const pool =
-    poolByLevel.length > 1 && excludeStoryId
-      ? poolByLevel.filter((s) => s.id !== excludeStoryId)
-      : poolByLevel;
-  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? null;
-  return { story: chosen, cycleCompleted: false };
 }
 
 function AppInner({ stories }: { stories: Story[] }) {

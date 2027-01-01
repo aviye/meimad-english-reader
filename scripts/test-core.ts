@@ -18,6 +18,7 @@ import {
 import { DEFAULT_PERSISTED_STATE, normalizePersistedState, type PersistedState } from '../src/utils/storage';
 import { parseBackup, serializeBackup } from '../src/utils/backupCore';
 import { BEGINNER_WORDS, buildWordExercise } from '../src/data/beginner';
+import { getStoriesByLevel, pickRandomStory } from '../src/utils/storyPool';
 import type { MistakeRecord } from '../src/types/story';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -158,4 +159,54 @@ const NOW = new Date('2026-12-31T10:00:00').getTime();
   }
 }
 
-console.log('Core tests passed (8 suites).');
+// 9. Story pool: level and topic fallbacks, unseen first, no immediate repeat.
+{
+  const mk = (id: string, level: 'STARTER' | 'ADVANCED', categoryHe: string) =>
+    ({
+      id,
+      titleHe: id,
+      instructionHe: '',
+      categoryHe,
+      level,
+      sentences: ['a'],
+      wordBank: [],
+      questions: [],
+    }) as never;
+  const pool = [mk('s1', 'STARTER', 'A'), mk('s2', 'STARTER', 'B'), mk('a1', 'ADVANCED', 'A')];
+
+  assert.deepEqual(
+    getStoriesByLevel(pool, 'STARTER').map((s) => s.id),
+    ['s1', 's2']
+  );
+  // A level that matches nothing falls back to the whole bank.
+  assert.equal(getStoriesByLevel([], 'ADVANCED').length, 0);
+  assert.deepEqual(
+    getStoriesByLevel(pool, 'STARTER', 'B').map((s) => s.id),
+    ['s2']
+  );
+  // A topic that matches nothing inside the level falls back to the level pool.
+  assert.deepEqual(
+    getStoriesByLevel(pool, 'STARTER', 'missing').map((s) => s.id),
+    ['s1', 's2']
+  );
+
+  // Unseen stories win over seen ones.
+  const first = pickRandomStory(pool, [], false, 'ALL');
+  assert.equal(first.cycleCompleted, false);
+  assert.ok(first.story);
+  // With every story seen and repeats off, the caller is told the cycle ended.
+  const done = pickRandomStory(pool, ['s1', 's2', 'a1'], false, 'ALL');
+  assert.equal(done.story, null);
+  assert.equal(done.cycleCompleted, true);
+  // With repeats allowed it serves one, and never the story on screen.
+  for (let i = 0; i < 20; i++) {
+    const again = pickRandomStory(pool, ['s1', 's2', 'a1'], true, 'ALL', 's1');
+    assert.equal(again.cycleCompleted, false);
+    assert.notEqual(again.story?.id, 's1');
+  }
+  // The only unseen story is never skipped in favour of the current one.
+  const only = pickRandomStory(pool, ['s1', 's2'], false, 'ALL', 'a1');
+  assert.equal(only.story?.id, 'a1');
+}
+
+console.log('Core tests passed (9 suites).');
