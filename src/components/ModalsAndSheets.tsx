@@ -26,6 +26,9 @@ import { daysUntil, isDue } from '../utils/progress';
 import { exportBackupFile, parseBackup, serializeBackup } from '../utils/backup';
 import type { PersistedState } from '../utils/storage';
 
+/** Reminder minutes offered in the picker: every five minutes. */
+const REMINDER_MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+
 function completionSeconds(story: number): number {
   return Math.max(10, Math.round(story / 3));
 }
@@ -341,24 +344,39 @@ export function SettingsModal({
                 </div>
                 {settings.reminderEnabled && (
                   <div className="mt-2 flex items-center gap-2">
-                    <label
-                      htmlFor="reminder-time"
-                      className="text-xs font-semibold text-stone-700 dark:text-slate-300"
+                    <span className="text-xs font-semibold text-stone-700 dark:text-slate-300">שעה</span>
+                    {/* Two plain selects: a 24-hour clock, with no AM/PM from the phone locale.
+                        LTR so the hour always reads first, as a clock time does. */}
+                    <span dir="ltr" className="flex items-center gap-1">
+                    <select
+                      aria-label="שעת התזכורת"
+                      value={settings.reminderHour}
+                      onChange={(e) => onUpdateSettings({ reminderHour: Number(e.target.value) })}
+                      className="font-num min-h-[40px] rounded-xl border border-stone-300 bg-white px-2 text-sm text-stone-800 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
-                      שעה
-                    </label>
-                    <input
-                      id="reminder-time"
-                      type="time"
-                      value={`${String(settings.reminderHour).padStart(2, '0')}:${String(settings.reminderMinute).padStart(2, '0')}`}
-                      onChange={(e) => {
-                        const [h, m] = e.target.value.split(':').map((v) => Number(v));
-                        if (Number.isFinite(h) && Number.isFinite(m)) {
-                          onUpdateSettings({ reminderHour: h, reminderMinute: m });
-                        }
-                      }}
-                      className="font-num min-h-[40px] rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    />
+                      {Array.from({ length: 24 }, (_, h) => (
+                        <option key={h} value={h}>
+                          {String(h).padStart(2, '0')}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="font-num text-sm font-bold text-stone-500 dark:text-slate-400">:</span>
+                    <select
+                      aria-label="דקות התזכורת"
+                      value={settings.reminderMinute}
+                      onChange={(e) => onUpdateSettings({ reminderMinute: Number(e.target.value) })}
+                      className="font-num min-h-[40px] rounded-xl border border-stone-300 bg-white px-2 text-sm text-stone-800 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    >
+                      {(REMINDER_MINUTES.includes(settings.reminderMinute)
+                        ? REMINDER_MINUTES
+                        : [...REMINDER_MINUTES, settings.reminderMinute].sort((a, b) => a - b)
+                      ).map((m) => (
+                        <option key={m} value={m}>
+                          {String(m).padStart(2, '0')}
+                        </option>
+                      ))}
+                    </select>
+                    </span>
                   </div>
                 )}
               </div>
