@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { Bookmark, Turtle, Volume2, VolumeX } from 'lucide-react';
+import { Bookmark, Volume2 } from 'lucide-react';
 import { CompletionOutcome, PresentedCompletion } from '../types/story';
 
 interface BeginnerPaneProps {
@@ -8,16 +7,11 @@ interface BeginnerPaneProps {
   fontScale: number;
   onSelectOption: (idx: number) => void;
   onContinue: () => void;
-  /** Reads English text aloud (a word or a whole sentence). */
-  autoRead: boolean;
-  inlineSlow: boolean;
-  onToggleSlow: () => void;
   isSaved?: boolean;
   onToggleSave?: () => void;
   /** Set during a mistakes review session, e.g. 'חזרה על טעויות 2/5'. */
   reviewLabel?: string;
   onExitReview?: () => void;
-  onToggleAutoRead: () => void;
   onSpeak: (text: string) => void;
 }
 
@@ -38,14 +32,10 @@ export function BeginnerPane({
   fontScale,
   onSelectOption,
   onContinue,
-  autoRead,
-  inlineSlow,
-  onToggleSlow,
   isSaved = false,
   onToggleSave,
   reviewLabel,
   onExitReview,
-  onToggleAutoRead,
   onSpeak,
 }: BeginnerPaneProps) {
   const answered = outcome.status !== 'unanswered';
@@ -53,16 +43,10 @@ export function BeginnerPane({
   const mainSize = Math.round((isWord ? 52 : 34) * fontScale);
   const optionSize = Math.round(22 * fontScale);
 
-  useEffect(() => {
-    if (!autoRead) return;
-    onSpeak(exercise.sentence);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id]);
-
   const pieces = splitWithClue(exercise.sentence, exercise.clue);
 
   return (
-    <section className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+    <section data-answer-surface className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
       {reviewLabel && (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <span>{reviewLabel}</span>
@@ -116,34 +100,6 @@ export function BeginnerPane({
           >
             <Volume2 className="h-5 w-5" />
             <span>השמע</span>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleSlow}
-            aria-pressed={inlineSlow}
-            aria-label={inlineSlow ? 'הקראה איטית פעילה' : 'הפעל הקראה איטית'}
-            title={inlineSlow ? 'איטי (0.7x) פעיל' : 'הקראה איטית'}
-            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
-              inlineSlow
-                ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                : 'border-stone-300 text-stone-600 dark:border-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <Turtle className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleAutoRead}
-            aria-pressed={autoRead}
-            aria-label={autoRead ? 'הקראה אוטומטית פועלת, לחץ להשתקה' : 'הקראה אוטומטית כבויה, לחץ להפעלה'}
-            title={autoRead ? 'הקראה אוטומטית פועלת' : 'הקראה אוטומטית כבויה'}
-            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border ${
-              autoRead
-                ? 'border-teal-700 text-teal-800 dark:border-teal-500 dark:text-teal-300'
-                : 'border-stone-300 text-stone-500 dark:border-slate-600 dark:text-slate-400'
-            }`}
-          >
-            {autoRead ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
           </button>
           {isWord && onToggleSave && (
             <button

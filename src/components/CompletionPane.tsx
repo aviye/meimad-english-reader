@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, Lightbulb, PenLine, Turtle, Volume2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Lightbulb, PenLine, Volume2 } from 'lucide-react';
 import {
   CompletionOutcome,
   LEVEL_LABELS_HE,
@@ -9,10 +9,8 @@ interface CompletionPaneProps {
   exercise: PresentedCompletion;
   outcome: CompletionOutcome;
   fontScale: number;
-  inlineSlow: boolean;
   reviewLabel?: string;
   onExitReview?: () => void;
-  onToggleSlow: () => void;
   onSpeak: (text: string) => void;
   onSelectOption: (idx: number) => void;
   onContinue: () => void;
@@ -24,10 +22,8 @@ export function CompletionPane({
   exercise,
   outcome,
   fontScale,
-  inlineSlow,
   reviewLabel,
   onExitReview,
-  onToggleSlow,
   onSpeak,
   onSelectOption,
   onContinue,
@@ -42,7 +38,7 @@ export function CompletionPane({
     : exercise.sentence.replace('___', 'blank');
 
   return (
-    <section className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+    <section data-answer-surface className="mx-auto max-w-2xl rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900">
       {reviewLabel && (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <span>{reviewLabel}</span>
@@ -60,20 +56,6 @@ export function CompletionPane({
         </span>
         <div className="flex items-center gap-1.5">
           <span>{LEVEL_LABELS_HE[exercise.level]}</span>
-          <button
-            type="button"
-            onClick={onToggleSlow}
-            aria-pressed={inlineSlow}
-            aria-label={inlineSlow ? 'הקראה איטית פעילה' : 'הפעל הקראה איטית'}
-            title={inlineSlow ? 'איטי (0.7x) פעיל' : 'הקראה איטית'}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border cursor-pointer ${
-              inlineSlow
-                ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                : 'border-stone-300 bg-white text-stone-600 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}
-          >
-            <Turtle className="h-4 w-4" />
-          </button>
           <button
             type="button"
             onClick={() => onSpeak(spokenText)}

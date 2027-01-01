@@ -134,10 +134,6 @@ export interface UserSettings {
   mode: PracticeMode;
   /** Speech speed for read-aloud (1 = normal). */
   ttsRate: number;
-  /** Quick slow-speed toggle on practice screens (0.7x). */
-  inlineSlowAudio: boolean;
-  /** Words/sentences: read the item aloud automatically when it appears. */
-  autoRead: boolean;
   soundAndHapticsEnabled: boolean;
   allowRepeatsAfterCycle: boolean;
   selectedLevel: LevelFilter;

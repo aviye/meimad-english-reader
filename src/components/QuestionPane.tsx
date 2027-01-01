@@ -43,7 +43,7 @@ export function QuestionPane({
   const optionFontSize = Math.round(15.5 * fontScale);
 
   return (
-    <section className="flex flex-col rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+    <section data-answer-surface className="flex flex-col rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
       {reviewLabel && (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <span>{reviewLabel}</span>

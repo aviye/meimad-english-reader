@@ -370,7 +370,7 @@ export default function App() {
     pronounceWord,
     stop: stopAudio,
   } = useStoryAudio(currentStory.sentences);
-  ttsRate.value = persisted.settings.inlineSlowAudio ? 0.7 : persisted.settings.ttsRate;
+  ttsRate.value = persisted.settings.ttsRate;
 
   const storyCategories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -2077,11 +2077,6 @@ export default function App() {
             fontScale={persisted.settings.fontScale}
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
-            autoRead={persisted.settings.autoRead}
-            inlineSlow={persisted.settings.inlineSlowAudio}
-            onToggleSlow={() =>
-              handleUpdateSettings({ inlineSlowAudio: !persisted.settings.inlineSlowAudio })
-            }
             isSaved={
               currentExercise.kind === 'word' &&
               isWordSaved(persisted.savedWords, currentExercise.sentence)
@@ -2097,7 +2092,6 @@ export default function App() {
             }
             reviewLabel={reviewUi ? `חזרה על טעויות ${reviewUi.pos}/${reviewUi.total}` : undefined}
             onExitReview={handleExitBeginnerReview}
-            onToggleAutoRead={() => handleUpdateSettings({ autoRead: !persisted.settings.autoRead })}
             onSpeak={(t) => void pronounceWord(t)}
           />
           ) : (
@@ -2105,7 +2099,6 @@ export default function App() {
             exercise={currentExercise}
             outcome={exerciseOutcome}
             fontScale={persisted.settings.fontScale}
-            inlineSlow={persisted.settings.inlineSlowAudio}
             reviewLabel={
               storyReviewUi
                 ? `חזרה על טעויות ${storyReviewUi.pos}/${storyReviewUi.total}`
@@ -2114,9 +2107,6 @@ export default function App() {
                 : undefined
             }
             onExitReview={handleExitStoryReview}
-            onToggleSlow={() =>
-              handleUpdateSettings({ inlineSlowAudio: !persisted.settings.inlineSlowAudio })
-            }
             onSpeak={(t) => void pronounceWord(t)}
             onSelectOption={handleSelectCompletion}
             onContinue={() => advanceToNext()}
@@ -2135,14 +2125,10 @@ export default function App() {
                 hideHebrewTitles={persisted.settings.hideHebrewTitles}
                 audioState={audioState}
                 storyChangedNotice={storyChangedNotice}
-                inlineSlow={persisted.settings.inlineSlowAudio}
                 savedWords={persisted.savedWords}
                 categories={storyCategories}
                 selectedCategory={persisted.settings.storyCategoryFilter}
                 onSelectCategory={(cat) => handleUpdateSettings({ storyCategoryFilter: cat })}
-                onToggleSlow={() =>
-                  handleUpdateSettings({ inlineSlowAudio: !persisted.settings.inlineSlowAudio })
-                }
                 onTogglePlayPause={() => togglePlayPause()}
                 onReplay={() => replay()}
                 onStartFromSentence={(idx) => startFromSentence(idx)}

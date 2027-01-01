@@ -24,6 +24,20 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * True when the current question card is actually on screen. Answer keys stay
+ * dead while the user is reading the passage above it, so a stray letter can
+ * never submit an answer they cannot see.
+ */
+function answerSurfaceVisible(): boolean {
+  if (typeof document === 'undefined') return false;
+  const el = document.querySelector('[data-answer-surface]');
+  if (!el) return false;
+  const rect = el.getBoundingClientRect();
+  const viewport = window.innerHeight || 0;
+  return rect.height > 0 && rect.bottom > 0 && rect.top < viewport;
+}
+
+/**
  * Desktop/tablet keyboard shortcuts:
  * - 1-4 (or A-D) picks an answer before answering
  * - Enter / Space advances after answering
@@ -58,6 +72,7 @@ export function useKeyboardShortcuts({
       }
 
       if (key >= '1' && key <= '5') {
+        if (!answerSurfaceVisible()) return;
         const idx = Number(key) - 1;
         if (idx < optionCount) {
           e.preventDefault();
@@ -67,6 +82,7 @@ export function useKeyboardShortcuts({
       }
 
       if (key in LETTER_KEYS) {
+        if (!answerSurfaceVisible()) return;
         const idx = LETTER_KEYS[key];
         if (idx < optionCount) {
           e.preventDefault();

@@ -15,9 +15,10 @@ import {
   toggleSavedWord,
   trackAnswer,
 } from '../src/utils/progress';
-import { DEFAULT_PERSISTED_STATE, normalizePersistedState } from '../src/utils/storage';
+import { DEFAULT_PERSISTED_STATE, normalizePersistedState, type PersistedState } from '../src/utils/storage';
 import { parseBackup, serializeBackup } from '../src/utils/backupCore';
 import { BEGINNER_WORDS, buildWordExercise } from '../src/data/beginner';
+import type { MistakeRecord } from '../src/types/story';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-12-31T10:00:00').getTime();
@@ -56,7 +57,7 @@ const NOW = new Date('2026-12-31T10:00:00').getTime();
 
 // 3. Story mistakes advance through boxes 1->2->3->removed.
 {
-  let list = [
+  let list: MistakeRecord[] = [
     {
       storyId: 's1',
       storyTitleHe: 'סיפור',
@@ -97,9 +98,9 @@ const NOW = new Date('2026-12-31T10:00:00').getTime();
 
 // 5. Daily streak + analytics buckets.
 {
-  let state = {
+  let state: PersistedState = {
     ...DEFAULT_PERSISTED_STATE,
-    settings: { ...DEFAULT_PERSISTED_STATE.settings, dailyGoal: 2, selectedLevel: 'BASIC' as const },
+    settings: { ...DEFAULT_PERSISTED_STATE.settings, dailyGoal: 2, selectedLevel: 'BASIC' },
   };
   state = trackAnswer(state, true, NOW, 'STORIES', 5000, { storyLevel: 'BASIC', category: 'טבע' });
   assert.equal(activeDayStreak(state.daily, NOW), 0);
@@ -111,9 +112,9 @@ const NOW = new Date('2026-12-31T10:00:00').getTime();
   assert.equal(activeDayStreak(state.daily, NOW + 2 * DAY_MS), 0);
 
   // Level-up suggestion triggers after 9/10 correct.
-  let lp = {
+  let lp: PersistedState = {
     ...DEFAULT_PERSISTED_STATE,
-    settings: { ...DEFAULT_PERSISTED_STATE.settings, selectedLevel: 'STARTER' as const },
+    settings: { ...DEFAULT_PERSISTED_STATE.settings, selectedLevel: 'STARTER' },
   };
   for (let i = 0; i < 9; i++) lp = trackAnswer(lp, true, NOW, 'STORIES');
   lp = trackAnswer(lp, false, NOW, 'STORIES');
@@ -135,7 +136,6 @@ const NOW = new Date('2026-12-31T10:00:00').getTime();
   const norm = normalizePersistedState(legacy);
   assert.equal(norm.settings.themeMode, 'dark');
   assert.equal(norm.settings.storyCategoryFilter, 'ALL');
-  assert.equal(norm.settings.inlineSlowAudio, false);
   assert.equal(norm.stats.score, 42);
   assert.deepEqual(norm.savedWords, []);
 

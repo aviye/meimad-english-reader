@@ -11,7 +11,6 @@ import {
   Play,
   RotateCcw,
   Shuffle,
-  Turtle,
   Volume2,
 } from 'lucide-react';
 import {
@@ -32,12 +31,10 @@ interface PassagePaneProps {
   hideHebrewTitles: boolean;
   audioState: AudioState;
   storyChangedNotice: boolean;
-  inlineSlow: boolean;
   savedWords: SavedWord[];
   categories?: string[];
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
-  onToggleSlow: () => void;
   onTogglePlayPause: () => void;
   onReplay: () => void;
   onStartFromSentence: (sentenceIndex: number) => void;
@@ -60,12 +57,10 @@ export function PassagePane({
   hideHebrewTitles,
   audioState,
   storyChangedNotice,
-  inlineSlow,
   savedWords,
   categories,
   selectedCategory = 'ALL',
   onSelectCategory,
-  onToggleSlow,
   onTogglePlayPause,
   onReplay,
   onStartFromSentence,
@@ -125,21 +120,6 @@ export function PassagePane({
 
   const renderTtsControls = () => (
     <div data-tour="audio" className="flex shrink-0 items-center gap-1.5" title={audioState.statusMessageHe}>
-      <button
-        type="button"
-        onClick={onToggleSlow}
-        aria-pressed={inlineSlow}
-        aria-label={inlineSlow ? 'הקראה איטית פעילה' : 'הפעל הקראה איטית'}
-        title={inlineSlow ? 'איטי (0.7x) פעיל' : 'הקראה איטית'}
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
-          inlineSlow
-            ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-            : 'border-stone-300 bg-white text-stone-600 hover:border-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-        }`}
-      >
-        <Turtle className="h-4 w-4" />
-      </button>
-
       <button
         type="button"
         onClick={onTogglePlayPause}
@@ -306,15 +286,7 @@ export function PassagePane({
                     return (
                       <span
                         key={ti}
-                        role="button"
-                        tabIndex={0}
                         onClick={() => handleWordTap(tok)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleWordTap(tok);
-                          }
-                        }}
                         className={`cursor-pointer rounded px-0.5 transition-colors hover:bg-teal-100/70 dark:hover:bg-teal-900/50 ${
                           isActive
                             ? 'bg-teal-200/80 text-teal-950 dark:bg-teal-800/70 dark:text-teal-50'

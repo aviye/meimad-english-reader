@@ -74,8 +74,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   betaChannel: false,
   mode: 'STORIES',
   ttsRate: 0.95,
-  inlineSlowAudio: false,
-  autoRead: true,
   soundAndHapticsEnabled: true,
   allowRepeatsAfterCycle: false,
   selectedLevel: 'ALL',
@@ -289,7 +287,6 @@ function migrateSettings(merged: UserSettings, saved: Partial<UserSettings> | un
       typeof saved?.storyCategoryFilter === 'string' && saved.storyCategoryFilter.trim()
         ? saved.storyCategoryFilter
         : 'ALL',
-    inlineSlowAudio: Boolean(saved?.inlineSlowAudio),
     beginnerLevels: {
       WORDS: cleanBeginnerLevel(savedLevels.WORDS),
       SENTENCES: cleanBeginnerLevel(savedLevels.SENTENCES),
