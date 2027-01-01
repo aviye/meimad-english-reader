@@ -14,7 +14,11 @@ import {
   Play,
   SlidersHorizontal,
 } from 'lucide-react';
-import { ALL_STORIES } from './data/stories';
+import { getStoryBankSync, loadStoryBank } from './data/stories/lazy';
+
+// Start the story chunk download as soon as this module runs, so it travels in
+// parallel with the first render instead of after it.
+void loadStoryBank();
 import { SENTENCE_COMPLETIONS } from './data/completions';
 
 /** One exercise is a single question: give it about a third of the story timer. */
@@ -230,20 +234,20 @@ function pickRandomStory(
   return { story: chosen, cycleCompleted: false };
 }
 
-export default function App() {
+function AppInner({ stories }: { stories: Story[] }) {
   const [persisted, setPersisted] = useState<PersistedState>(() => loadPersistedState());
 
   const [currentStory, setCurrentStory] = useState<PresentedStory>(() => {
     const initial = loadPersistedState();
     const { story } = pickRandomStory(
-      ALL_STORIES,
+      stories,
       initial.seenStoryIds,
       initial.settings.allowRepeatsAfterCycle,
       initial.settings.selectedLevel,
       undefined,
       initial.settings.storyCategoryFilter
     );
-    return preparePresentedStory(story ?? ALL_STORIES[0]);
+    return preparePresentedStory(story ?? stories[0]);
   });
 
   const [currentExercise, setCurrentExercise] = useState<PresentedCompletion | null>(null);
@@ -379,7 +383,7 @@ export default function App() {
 
   const storyCategories = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const s of ALL_STORIES) {
+    for (const s of stories) {
       counts.set(s.categoryHe, (counts.get(s.categoryHe) ?? 0) + 1);
     }
     return [...counts.entries()]
@@ -638,7 +642,7 @@ export default function App() {
       const category = overrideCategory ?? persisted.settings.storyCategoryFilter;
 
       const { story, cycleCompleted } = pickRandomStory(
-        ALL_STORIES,
+        stories,
         seenIds,
         allowRepeats,
         level,
@@ -694,7 +698,7 @@ export default function App() {
         setMistakesOpen(false);
         return true;
       }
-      const targetStory = ALL_STORIES.find((s) => s.id === mistake.storyId);
+      const targetStory = stories.find((s) => s.id === mistake.storyId);
       if (!targetStory) return false;
 
       const presented = preparePresentedStory(targetStory);
@@ -1643,14 +1647,14 @@ export default function App() {
     setConsecutiveErrors(0);
     setSummaryOpen(false);
     const { story } = pickRandomStory(
-      ALL_STORIES,
+      stories,
       [],
       persisted.settings.allowRepeatsAfterCycle,
       persisted.settings.selectedLevel,
       undefined,
       persisted.settings.storyCategoryFilter
     );
-    setCurrentStory(preparePresentedStory(story ?? ALL_STORIES[0]));
+    setCurrentStory(preparePresentedStory(story ?? stories[0]));
     setQuestionIndex(0);
     setStoryResults([]);
     setOutcome({ status: 'unanswered' });
@@ -1689,7 +1693,7 @@ export default function App() {
   /** Opens one of the course texts straight in the reader, from the course tab. */
   const handleOpenCourseText = useCallback(
     (storyId: string) => {
-      const story = ALL_STORIES.find((s) => s.id === storyId);
+      const story = stories.find((s) => s.id === storyId);
       if (!story) return;
       stopAudio();
       setLessonsOpen(false);
@@ -1741,7 +1745,7 @@ export default function App() {
     setCycleModalOpen(false);
     const levelPoolIds = new Set(
       getStoriesByLevel(
-        ALL_STORIES,
+        stories,
         persisted.settings.selectedLevel,
         persisted.settings.storyCategoryFilter
       ).map((s) => s.id)
@@ -1789,7 +1793,7 @@ export default function App() {
   const activePoolStories = useMemo(
     () =>
       getStoriesByLevel(
-        ALL_STORIES,
+        stories,
         persisted.settings.selectedLevel,
         persisted.settings.storyCategoryFilter
       ),
@@ -2243,7 +2247,7 @@ export default function App() {
       {/* Modals */}
       <StoryPickerModal
         isOpen={storyPickerOpen}
-        stories={ALL_STORIES}
+        stories={stories}
         seenStoryIds={persisted.seenStoryIds}
         currentStoryId={currentStory?.id ?? null}
         onPick={(storyId) => {
@@ -2558,4 +2562,43 @@ export default function App() {
       )}
     </div>
   );
+}
+
+/** Shell shown while the story bank chunk is on its way. */
+function BootSplash() {
+  return (
+    <div
+      dir="rtl"
+      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-stone-50 px-6 text-center text-stone-800 dark:bg-slate-950 dark:text-slate-100"
+    >
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg dark:bg-teal-600">
+        <BookOpen className="h-8 w-8" />
+      </div>
+      <p className="text-lg font-bold">מימ״ד באנגלית</p>
+      <p className="text-sm text-stone-500 dark:text-slate-400">טוען את הסיפורים…</p>
+    </div>
+  );
+}
+
+/**
+ * App owns only one thing: getting the story bank in place before anything that
+ * depends on it mounts. Everything else lives in AppInner, which then sees a
+ * fixed array for its whole lifetime.
+ */
+export default function App() {
+  const [stories, setStories] = useState<Story[] | null>(() => getStoryBankSync());
+
+  useEffect(() => {
+    if (stories) return;
+    let alive = true;
+    loadStoryBank().then((bank) => {
+      if (alive) setStories(bank);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [stories]);
+
+  if (!stories) return <BootSplash />;
+  return <AppInner stories={stories} />;
 }
