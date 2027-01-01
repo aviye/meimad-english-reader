@@ -39,7 +39,7 @@
   - **סיפורים קצרים** (334 סיפורים ב-4 רמות: קצרים וקלים מאוד, מילים קלות מאוד, מילים קלות, ורגיל) עם סינון לפי נושא.
 - **השלמת משפטים** (246 תרגילים) עם ארבע אפשרויות, הקראה, משוב מיידי ושמירת טעויות.
 - **34 שיעורים** ב-4 קטגוריות: קריאה והגייה (20) ודקדוק ומבנה המשפט (14) — הסברים בעברית, דוגמאות להשמעה, זוגות להשוואה ובוחן בסוף כל שיעור.
-- **קורס מימ״ד**: 10 שבועות לפי סילבוס הקורס, עם הנושאים של כל שבוע והשיעור שמתרגל אותם, וסימון התקדמות.
+- **קורס מימ״ד**: 10 שבועות לפי סילבוס הקורס, עם הנושאים של כל שבוע, השיעור שמתרגל אותם והטקסט של אותו שבוע, וסימון התקדמות.
 - **כרטיסיות תרגול (Flashcards)** למילים ששמרת מסיפורים, למילים שטעית בהן, או לחפיסה אקראית.
 - **הקראה בקול** של סיפורים, הקשה על כל מילה בסיפור לשמיעתה, והתחלת הקראה מכל משפט.
 - **סימולציית מבחן** של 25 דקות עם שעון, סימון שאלות לבדיקה וסיכום מפורט בסוף.
@@ -59,9 +59,9 @@ It includes:
 
 - **3 practice tracks** with independent difficulty pickers: **Words** (1,300+ across 3 levels), **Sentences** (220+ across 3 levels), and **Stories** (334 short stories across 4 difficulty levels, 1013 questions) with topic filtering.
 - **Sentence completions** (246 exercises) with TTS read-aloud and spaced-repetition mistake tracking.
-- **20 Pronunciation lessons** in 3 categories with Hebrew-letter hints, slow audio, contrast pairs, and a short interactive listening quiz at the end of each lesson.
+- **34 lessons** in 4 categories (20 reading and pronunciation, 14 grammar and sentence structure) with Hebrew explanations, Hebrew-letter pronunciation hints, contrast pairs, and a short quiz at the end of every lesson.
 - **Flashcards** for words bookmarked from stories, open word mistakes, or random practice sets.
-- **Interactive audio**: tap any word inside a story to hear it, start narration from any sentence, and toggle slow playback inline.
+- **Interactive audio**: tap any word inside a story to hear it, and start narration from any sentence.
 - **Timed 25-minute exam simulation**, flagging, progress analytics by level and category, daily goal, streak tracking, shareable summary image, dark mode, keyboard shortcuts, and JSON backup/restore.
 
 Everything is stored locally on the device.
