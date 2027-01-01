@@ -35,6 +35,7 @@ import { BeginnerPane } from './components/BeginnerPane';
 import { TrackLevelPicker } from './components/TrackLevelPicker';
 import { BeginnerMistakesModal } from './components/BeginnerMistakesModal';
 import { WhatsNewModal, LATEST_NEWS_ID } from './components/WhatsNewModal';
+import { StoryPickerModal } from './components/StoryPickerModal';
 import { ModeTabs } from './components/ModeTabs';
 const PronunciationLessons = lazy(() => import('./components/PronunciationLessons'));
 const FlashcardsModal = lazy(() =>
@@ -283,6 +284,7 @@ export default function App() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(false);
+  const [storyPickerOpen, setStoryPickerOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
@@ -448,6 +450,7 @@ export default function App() {
     cycleModalOpen ||
     examIntroOpen ||
     examFinishOpen ||
+    storyPickerOpen ||
     examResult !== null ||
     levelUpTarget !== null;
 
@@ -2169,6 +2172,7 @@ export default function App() {
                 onDisableChallengeMode={() =>
                   handleUpdateSettings({ challengeMode: false })
                 }
+                onOpenStoryList={() => setStoryPickerOpen(true)}
                 onSkipStory={() =>
                   persisted.settings.contentType === 'COMPLETIONS' ? advanceToNext() : loadNextRandomStory()
                 }
@@ -2230,6 +2234,18 @@ export default function App() {
       )}
 
       {/* Modals */}
+      <StoryPickerModal
+        isOpen={storyPickerOpen}
+        stories={ALL_STORIES}
+        seenStoryIds={persisted.seenStoryIds}
+        currentStoryId={currentStory?.id ?? null}
+        onPick={(storyId) => {
+          setStoryPickerOpen(false);
+          handleOpenCourseText(storyId);
+        }}
+        onClose={() => setStoryPickerOpen(false)}
+      />
+
       <WhatsNewModal
         isOpen={newsOpen}
         onClose={handleCloseNews}

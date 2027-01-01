@@ -345,13 +345,13 @@ export const COURSE_TEXTS: Story[] = [
     level: 'ADVANCED',
     sentences: [
       'Before the year twenty twenty, working from home was a favour that a manager gave to a trusted worker once a week.',
-      'Then, in a few weeks, millions of people moved their desk into a bedroom and learned to work through a screen.',
-      'The first surprise was time: workers who stopped travelling to an office gained almost an hour every day.',
-      'The second surprise was quieter: many of them discovered that the office had given them something they never noticed, such as the short question at a coffee machine that saved a long email.',
-      'Companies answered in different ways. Some closed their offices completely and hired people who live far away.',
-      'Others kept the building but let each team decide which two days to come in together.',
-      'Studies of productivity do not agree on a single number, yet most of them point to the same rule: simple, repeated tasks are done faster at home, while new and complicated projects still need a room with people in it.',
-      'That is why the mixed model, part week at home and part week together, became the most common answer.'
+      'Since then, millions of people have moved their desk into a bedroom and have learned to work through a screen.',
+      'The first surprise has been time: workers who have stopped travelling to an office have gained almost an hour every day.',
+      'The second surprise has been quieter: many of them have discovered that the office had given them something they never noticed, such as the short question at a coffee machine that saved a long email.',
+      'Companies have answered in different ways. Some have closed their offices completely and have hired people who live far away.',
+      'Others have kept the building but have let each team decide which two days to come in together.',
+      'Studies of productivity have not agreed on a single number, yet most of them have pointed to the same rule: simple, repeated tasks are done faster at home, while new and complicated projects still need a room with people in it.',
+      'That is why the mixed model, part week at home and part week together, has become the most common answer.'
     ],
     wordBank: [
       { en: 'manager', he: 'מנהל' },
@@ -372,7 +372,7 @@ export const COURSE_TEXTS: Story[] = [
         correctIndex: 1,
         evidenceSentenceIndices: [0],
         examType: 'detail',
-        explanationHe: 'המשפט הראשון מתאר את המצב לפני 2020: עבודה מהבית הייתה טובה שמנהל נתן לעובד מהימן פעם בשבוע.',
+        explanationHe: 'המשפט הראשון מתאר את המצב לפני 2020: עבודה מהבית הייתה טובה שמנהל נתן לעובד מהימן פעם בשבוע. כל שאר הטקסט ממשיך בלשון הווה מושלם (have moved, has been, have discovered), כי מדובר בשינוי שנמשך עד היום.',
       },
       {
         id: 'q_w6_2',
