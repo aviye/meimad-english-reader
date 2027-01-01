@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - beta
+      # "review" builds the signed APK and uploads it as a workflow artifact
+      # only. Nothing is published and no device receives an update, so the
+      # APK can be installed and checked before it goes to users.
+      - review
   workflow_dispatch:
 
 permissions:
@@ -12,7 +16,7 @@ permissions:
 
 jobs:
   build-android:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/review' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:
@@ -128,7 +132,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish versioned GitHub Release
-        if: steps.keystore.outputs.has_keystore == 'true'
+        if: steps.keystore.outputs.has_keystore == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
@@ -138,7 +142,7 @@ jobs:
           files: android/app/build/outputs/apk/release/meimad-english.apk
 
       - name: Update rolling latest GitHub Release for direct tester link
-        if: steps.keystore.outputs.has_keystore == 'true'
+        if: steps.keystore.outputs.has_keystore == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -153,7 +157,7 @@ jobs:
       # permissions, capacitor.config) raise minNativeBuild automatically, so a
       # bundle never reaches an APK that cannot run it.
       - name: Publish OTA bundle (stable)
-        if: steps.keystore.outputs.has_keystore == 'true'
+        if: steps.keystore.outputs.has_keystore == 'true' && github.ref == 'refs/heads/main'
         env:
           RUN_NUMBER: ${{ github.run_number }}
           OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
