@@ -423,8 +423,11 @@ function AppInner({ stories }: { stories: Story[] }) {
     examResult !== null ||
     levelUpTarget !== null;
 
+  // Existing users only: a first-time user is already meeting the greeting, the
+  // tutorial and the news, and can find the reminder in Settings.
   const reminderPromptEligible =
     (Capacitor.isNativePlatform() || otaPreview) &&
+    persisted.hasCompletedTutorial &&
     !persisted.settings.reminderEnabled &&
     !persisted.reminderPromptSeen;
 
