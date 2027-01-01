@@ -3,7 +3,8 @@ import { ALL_STORIES } from '../src/data/stories';
 import { BEGINNER_WORDS, BEGINNER_SENTENCES, buildWordExercise } from '../src/data/beginner';
 import { SENTENCE_COMPLETIONS } from '../src/data/completions';
 import { LEVEL_LABELS_HE } from '../src/types/story';
-import { PRON_LESSONS, CATEGORIES } from '../src/data/pronunciation';
+import { PRON_LESSONS, CATEGORIES, getPronLesson } from '../src/data/pronunciation';
+import { COURSE_WEEKS, COURSE_FOUNDATIONS } from '../src/data/course';
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -131,9 +132,17 @@ for (const level of Object.keys(LEVEL_LABELS_HE)) {
   console.log(`Sentences per level: ${[1, 2, 3].map((l) => sentencesPerLevel[l]).join(' / ')}`);
 }
 
-// Pronunciation lessons.
+// Pronunciation and grammar lessons.
 {
   const ids = new Set<string>();
+  // Every sentence that already exists as a practice item: a lesson quiz must not reuse one.
+  const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+  const practiceSentences = new Set<string>([
+    ...SENTENCE_COMPLETIONS.map((c) => norm(c.sentence)),
+    ...ALL_STORIES.flatMap((st) => st.questions.map((q) => norm(q.promptEn))),
+    ...ALL_STORIES.flatMap((st) => st.sentences.map((x) => norm(x))),
+  ]);
+  let quizQuestions = 0;
   const cats = new Set(CATEGORIES.map((c) => c.id));
   let words = 0;
   let pairs = 0;
@@ -175,9 +184,41 @@ for (const level of Object.keys(LEVEL_LABELS_HE)) {
     }
     if (lessonWords < 12) err(`${w}: only ${lessonWords} examples (need 12+)`);
     words += lessonWords;
+    if (l.quiz) {
+      if (l.quiz.length < 4) err(`${w}: quiz needs at least 4 questions`);
+      for (const q of l.quiz) {
+        quizQuestions++;
+        if (!q.promptHe.trim()) err(`${w}: quiz question without a prompt`);
+        if (q.options.length < 3) err(`${w}: quiz question needs 3+ options`);
+        if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+          err(`${w}: quiz correctIndex out of range`);
+        }
+        // Case matters: a capitalization question can offer the same word in different case on purpose.
+        if (new Set(q.options.map((o) => o.trim())).size !== q.options.length) {
+          err(`${w}: quiz question has duplicate options`);
+        }
+        if (!q.explanationHe.trim()) err(`${w}: quiz question without an explanation`);
+        const sentence = q.sentenceEn ? norm(q.sentenceEn) : '';
+        if (sentence && practiceSentences.has(sentence)) {
+          err(`${w}: quiz reuses a practice sentence "${q.sentenceEn}"`);
+        }
+      }
+    }
   }
   for (const c of CATEGORIES) if (!perCat[c.id]) err(`category ${c.id} has no lessons`);
-  console.log(`Pronunciation lessons: ${PRON_LESSONS.length} (${CATEGORIES.map((c) => perCat[c.id]).join(' / ')}), ${words} listening examples, ${pairs} contrast pairs`);
+  // Course tab: every lesson it links to must exist, and every week needs topics and a text.
+  const courseIds = new Set<string>([...COURSE_FOUNDATIONS, ...COURSE_WEEKS.flatMap((w) => w.lessonIds)]);
+  for (const id of courseIds) if (!getPronLesson(id)) err(`course: unknown lesson id "${id}"`);
+  if (COURSE_WEEKS.length !== 10) err(`course: expected 10 weeks, found ${COURSE_WEEKS.length}`);
+  const seenWeeks = new Set<number>();
+  for (const w of COURSE_WEEKS) {
+    if (seenWeeks.has(w.week)) err(`course: duplicate week ${w.week}`);
+    seenWeeks.add(w.week);
+    if (w.topicsHe.length === 0 || w.topicsHe.some((t) => !t.trim())) err(`course week ${w.week}: empty topic`);
+    if (!w.textHe.trim()) err(`course week ${w.week}: empty text name`);
+  }
+
+  console.log(`Pronunciation lessons: ${PRON_LESSONS.length} (${CATEGORIES.map((c) => perCat[c.id]).join(' / ')}), ${words} listening examples, ${pairs} contrast pairs, ${quizQuestions} authored quiz questions`);
 }
 
 for (const w of warnings) console.warn('WARN', w);

@@ -19,8 +19,8 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     target: 'lessons',
-    title: 'שיעורי קריאה והגייה',
-    text: 'כאן נמצאים 20 שיעורים בשלוש קטגוריות: כללי אותיות וצלילים, סיומות והגייה, וקריאה מתקדמת. בכל שיעור יש הסבר, דוגמאות שלוחצים עליהן כדי לשמוע, זוגות להשוואה, טעויות נפוצות ובוחן שמיעה קצר בסוף.',
+    title: 'שיעורים וקורס',
+    text: 'כאן נמצאים 30 שיעורים בארבע קטגוריות: דקדוק ומבנה המשפט, כללי אותיות וצלילים, סיומות והגייה, וקריאה מתקדמת. בכל שיעור יש הסבר, דוגמאות שלוחצים עליהן כדי לשמוע, טעויות נפוצות ובוחן בסוף. בתוך אותו מסך יש גם לשונית קורס עם 10 השבועות של הקורס והשיעור שמתרגל כל שבוע.',
   },
   {
     target: 'daily',
@@ -82,6 +82,8 @@ const TOUR_STEPS: TourStep[] = [
 interface CoachMarkTourProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Opens the "what's new" sheet from inside the tour, so the news is reachable from here. */
+  onOpenNews?: () => void;
 }
 
 interface Rect {
@@ -98,7 +100,7 @@ function findTarget(name: string): HTMLElement | null {
   return r.width > 0 && r.height > 0 ? el : null;
 }
 
-export function CoachMarkTour({ isOpen, onClose }: CoachMarkTourProps) {
+export function CoachMarkTour({ isOpen, onClose, onOpenNews }: CoachMarkTourProps) {
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
@@ -192,13 +194,24 @@ export function CoachMarkTour({ isOpen, onClose }: CoachMarkTourProps) {
           {step.text}
         </p>
         <div className="mt-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[40px] rounded-lg px-2 text-xs font-semibold text-stone-500 hover:text-stone-800 cursor-pointer dark:text-slate-400 dark:hover:text-slate-200"
-          >
-            דלג על ההדרכה
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onOpenNews && (
+              <button
+                type="button"
+                onClick={onOpenNews}
+                className="min-h-[40px] rounded-lg border border-teal-300 bg-white px-2.5 text-xs font-bold text-teal-800 hover:bg-teal-50 cursor-pointer dark:border-teal-700 dark:bg-slate-800 dark:text-teal-300 dark:hover:bg-teal-950/40"
+              >
+                מה חדש
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] rounded-lg px-2 text-xs font-semibold text-stone-500 hover:text-stone-800 cursor-pointer dark:text-slate-400 dark:hover:text-slate-200"
+            >
+              דלג על ההדרכה
+            </button>
+          </div>
           <div className="flex items-center gap-2">
             {index > 0 && (
               <button

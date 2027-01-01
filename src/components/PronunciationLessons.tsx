@@ -14,6 +14,8 @@ import { CATEGORIES, Ex, PRON_LESSONS, PronLesson, Section, getPronLesson } from
 import { LessonProgress } from '../types/story';
 import { speakSequence, speakText, stopSpeaking } from '../utils/speakOnce';
 import { PronunciationQuiz } from './PronunciationQuiz';
+import { LessonQuiz } from './LessonQuiz';
+import { CourseView } from './CourseView';
 
 interface Props {
   isOpen: boolean;
@@ -189,13 +191,23 @@ function LessonView({
           ))}
         </ul>
       </section>
-      <PronunciationQuiz
-        key={lesson.id}
-        lesson={lesson}
-        slow={slow}
-        passedBefore={passedBefore}
-        onPass={onQuizPassed}
-      />
+      {lesson.quiz && lesson.quiz.length > 0 ? (
+        <LessonQuiz
+          key={lesson.id}
+          quiz={lesson.quiz}
+          slow={slow}
+          passedBefore={passedBefore}
+          onPass={onQuizPassed}
+        />
+      ) : (
+        <PronunciationQuiz
+          key={lesson.id}
+          lesson={lesson}
+          slow={slow}
+          passedBefore={passedBefore}
+          onPass={onQuizPassed}
+        />
+      )}
     </div>
   );
 }
@@ -203,6 +215,10 @@ function LessonView({
 export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPassed, onClose }: Props) {
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
+  /** Which tab of the learning sheet is open. */
+  const [tab, setTab] = useState<'lessons' | 'course'>('lessons');
+  /** Where the open lesson was opened from, so back returns there. */
+  const [origin, setOrigin] = useState<'lessons' | 'course'>('lessons');
 
   useEffect(() => {
     if (!isOpen) {
@@ -213,6 +229,7 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
 
   const openLesson = (id: string) => {
     stopSpeaking();
+    setOrigin(tab);
     setLessonId(id);
     onMarkOpened(id);
   };
@@ -234,8 +251,10 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
 
   const back = () => {
     stopSpeaking();
-    if (lesson) setLessonId(null);
-    else onClose();
+    if (lesson) {
+      setLessonId(null);
+      setTab(origin);
+    } else onClose();
   };
 
   backRef.current = back;
@@ -256,11 +275,13 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
           className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
           <ArrowRight className="h-4 w-4" />
-          {lesson ? 'כל השיעורים' : 'חזרה'}
+          {lesson ? (origin === 'course' ? 'הקורס' : 'כל השיעורים') : 'חזרה'}
         </button>
         <div className="flex items-center gap-2 text-stone-900 dark:text-slate-50">
           <GraduationCap className="h-5 w-5 text-teal-700 dark:text-teal-400" />
-          <span className="text-base font-bold">שיעורי קריאה והגייה</span>
+          <span className="text-base font-bold">
+            {lesson ? 'שיעור' : tab === 'course' ? 'קורס מימ״ד' : 'שיעורי קריאה והגייה'}
+          </span>
         </div>
       </header>
 
@@ -268,9 +289,37 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
         <div className="mx-auto max-w-2xl space-y-5" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
           {!lesson && (
             <>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-stone-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950/60">
+                {([
+                  { id: 'lessons', label: 'שיעורים' },
+                  { id: 'course', label: 'קורס 10 שבועות' },
+                ] as const).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setTab(t.id);
+                    }}
+                    aria-pressed={tab === t.id}
+                    className={`min-h-[40px] rounded-lg px-2 text-sm font-bold cursor-pointer transition-colors ${
+                      tab === t.id
+                        ? 'bg-teal-700 text-white dark:bg-teal-600'
+                        : 'text-stone-600 hover:bg-stone-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {tab === 'course' && <CourseView progress={progress} onOpenLesson={openLesson} />}
+
+              {tab === 'lessons' && (
+              <>
               <div className="space-y-2">
                 <p className="text-sm leading-relaxed text-stone-700 dark:text-slate-300">
-                  שיעורים קצרים על כללי קריאה והגייה. לחץ על כל מילה כדי לשמוע אותה, ובסוף כל שיעור מחכה בוחן שמיעה קצר.
+                  שיעורים קצרים על קריאה, הגייה ודקדוק. לחץ על כל מילה כדי לשמוע אותה, ובסוף כל שיעור מחכה בוחן קצר.
                 </p>
                 <div className="flex flex-wrap gap-3 text-xs font-semibold text-stone-600 dark:text-slate-300">
                   <span>נפתחו: <strong className="font-num text-teal-700 dark:text-teal-400">{openedCount}/{PRON_LESSONS.length}</strong></span>
@@ -319,6 +368,8 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
                   </div>
                 );
               })}
+              </>
+              )}
             </>
           )}
 
