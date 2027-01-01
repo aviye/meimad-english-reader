@@ -25,6 +25,8 @@ export interface WordBankItem {
   he: string;
 }
 
+export type ExamQuestionType = 'detail' | 'cause_effect' | 'main_idea' | 'example';
+
 export interface ComprehensionQuestion {
   id: string;
   promptEn: string;
@@ -33,10 +35,14 @@ export interface ComprehensionQuestion {
   correctIndex: number;
   evidenceSentenceIndices: number[];
   explanationHe: string;
+  /** Which of the four exam question types this question practises. Set on course texts. */
+  examType?: ExamQuestionType;
 }
 
 export interface Story {
   id: string;
+  /** Set on the texts that belong to a week of the course (2-10). */
+  courseWeek?: number;
   titleHe: string;
   instructionHe: string;
   categoryHe: string;

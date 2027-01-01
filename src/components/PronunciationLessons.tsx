@@ -21,6 +21,8 @@ interface Props {
   progress: LessonProgress;
   onMarkOpened: (id: string) => void;
   onQuizPassed: (id: string) => void;
+  /** Opens one of the course texts in the reader. */
+  onOpenText: (storyId: string) => void;
   onClose: () => void;
 }
 
@@ -190,7 +192,7 @@ function LessonView({
   );
 }
 
-export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPassed, onClose }: Props) {
+export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPassed, onOpenText, onClose }: Props) {
   const [lessonId, setLessonId] = useState<string | null>(null);
   /** Which tab of the learning sheet is open. */
   const [tab, setTab] = useState<'lessons' | 'course'>('lessons');
@@ -290,7 +292,7 @@ export function PronunciationLessons({ isOpen, progress, onMarkOpened, onQuizPas
                 ))}
               </div>
 
-              {tab === 'course' && <CourseView progress={progress} onOpenLesson={openLesson} />}
+              {tab === 'course' && <CourseView progress={progress} onOpenLesson={openLesson} onOpenText={onOpenText} />}
 
               {tab === 'lessons' && (
               <>

@@ -9,6 +9,8 @@ export interface CourseWeek {
   topicsHe: string[];
   /** The text the course reads that week. */
   textHe: string;
+  /** Story id of that text in the app, when it has been written. */
+  textStoryId?: string;
   /** Lessons that practise this week's topics. Empty while the week is not built. */
   lessonIds: string[];
 }
@@ -27,54 +29,63 @@ export const COURSE_WEEKS: CourseWeek[] = [
     week: 2,
     topicsHe: ['מילות שאלה', 'איך מתרגמים שאלה'],
     textHe: 'Food in China',
+    textStoryId: 'course_w2_food',
     lessonIds: ['wh-words'],
   },
   {
     week: 3,
     topicsHe: ['כינויי גוף', 'הווה פשוט'],
     textHe: 'Playstation',
+    textStoryId: 'course_w3_playstation',
     lessonIds: ['pronouns', 'tenses'],
   },
   {
     week: 4,
     topicsHe: ['עבר פשוט'],
     textHe: 'Homeschooling',
+    textStoryId: 'course_w4_homeschooling',
     lessonIds: ['tenses'],
   },
   {
     week: 5,
     topicsHe: ['עתיד', 'הפעלים BE ו-HAVE'],
     textHe: 'Reading Books',
+    textStoryId: 'course_w5_reading_books',
     lessonIds: ['verb-be', 'verb-have'],
   },
   {
     week: 6,
     topicsHe: ['הווה ממושך'],
     textHe: 'Working from Home',
+    textStoryId: 'course_w6_working_from_home',
     lessonIds: ['tenses'],
   },
   {
     week: 7,
     topicsHe: ['מילות קישור'],
     textHe: 'The Importance of Exercise',
-    lessonIds: [],
+    textStoryId: 'course_w7_exercise',
+    lessonIds: ['connectors'],
   },
   {
     week: 8,
     topicsHe: ['התייחסות לכינוי בטקסט'],
     textHe: 'The Role of Water in Our Bodies',
-    lessonIds: [],
+    textStoryId: 'course_w8_water',
+    lessonIds: ['reference'],
   },
   {
     week: 9,
     topicsHe: ['פעלים מודאליים'],
-    textHe: 'טקסט נוסף',
-    lessonIds: [],
+    textHe: 'כללים ועצות',
+    textStoryId: 'course_w9_community_garden',
+    lessonIds: ['modals'],
   },
   {
     week: 10,
     topicsHe: ['השוואות'],
     textHe: 'Methane',
-    lessonIds: [],
+    textStoryId: 'course_w10_methane',
+    lessonIds: ['comparisons'],
   },
 ];

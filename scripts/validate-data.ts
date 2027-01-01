@@ -206,6 +206,28 @@ for (const level of Object.keys(LEVEL_LABELS_HE)) {
     }
   }
   for (const c of CATEGORIES) if (!perCat[c.id]) err(`category ${c.id} has no lessons`);
+  // Course texts: a week that names a text must point at a story that carries all four
+  // exam question types, and every story marked with a week must be linked from that week.
+  for (const w of COURSE_WEEKS) {
+    if (!w.textStoryId) continue;
+    const st = ALL_STORIES.find((x) => x.id === w.textStoryId);
+    if (!st) {
+      err(`course week ${w.week}: unknown text "${w.textStoryId}"`);
+      continue;
+    }
+    if (st.courseWeek !== w.week) err(`course week ${w.week}: text ${st.id} is marked as week ${st.courseWeek}`);
+    if ((st.questions ?? []).length !== 4) err(`course text ${st.id}: expected 4 questions, found ${st.questions.length}`);
+    const types = new Set((st.questions ?? []).map((q) => q.examType));
+    for (const t of ['detail', 'cause_effect', 'main_idea', 'example']) {
+      if (!types.has(t as never)) err(`course text ${st.id}: missing a ${t} question`);
+    }
+  }
+  for (const st of ALL_STORIES) {
+    if (st.courseWeek === undefined) continue;
+    const w = COURSE_WEEKS.find((x) => x.week === st.courseWeek);
+    if (!w || w.textStoryId !== st.id) err(`course text ${st.id}: week ${st.courseWeek} does not link back to it`);
+  }
+
   // Course tab: every lesson it links to must exist, and every week needs topics and a text.
   const courseIds = new Set<string>([...COURSE_FOUNDATIONS, ...COURSE_WEEKS.flatMap((w) => w.lessonIds)]);
   for (const id of courseIds) if (!getPronLesson(id)) err(`course: unknown lesson id "${id}"`);

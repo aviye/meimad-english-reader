@@ -36,9 +36,9 @@
 - **3 מסלולי תרגול** עם רמת קושי עצמאית לכל מסלול:
   - **מילים** (1,300+ מילים ב-3 רמות: בסיסי, בינוני, מתקדם) עם כפתור השמעה לכל מילה.
   - **משפטים** (220+ משפטים קצרים ב-3 רמות) עם לחיצה על כל מילה לשמיעה.
-  - **סיפורים קצרים** (325 סיפורים ב-4 רמות: קצרים וקלים מאוד, מילים קלות מאוד, מילים קלות, ורגיל) עם סינון לפי נושא.
+  - **סיפורים קצרים** (334 סיפורים ב-4 רמות: קצרים וקלים מאוד, מילים קלות מאוד, מילים קלות, ורגיל) עם סינון לפי נושא.
 - **השלמת משפטים** (246 תרגילים) עם ארבע אפשרויות, הקראה, משוב מיידי ושמירת טעויות.
-- **30 שיעורים** ב-4 קטגוריות: קריאה והגייה (20) ודקדוק ומבנה המשפט (10) — הסברים בעברית, דוגמאות להשמעה, זוגות להשוואה ובוחן בסוף כל שיעור.
+- **34 שיעורים** ב-4 קטגוריות: קריאה והגייה (20) ודקדוק ומבנה המשפט (14) — הסברים בעברית, דוגמאות להשמעה, זוגות להשוואה ובוחן בסוף כל שיעור.
 - **קורס מימ״ד**: 10 שבועות לפי סילבוס הקורס, עם הנושאים של כל שבוע והשיעור שמתרגל אותם, וסימון התקדמות.
 - **כרטיסיות תרגול (Flashcards)** למילים ששמרת מסיפורים, למילים שטעית בהן, או לחפיסה אקראית.
 - **הקראה בקול** של סיפורים, הקשה על כל מילה בסיפור לשמיעתה, והתחלת הקראה מכל משפט.
@@ -57,7 +57,7 @@
 **Meimad English** is a Hebrew (RTL) Android app for practicing English reading comprehension and vocabulary.
 It includes:
 
-- **3 practice tracks** with independent difficulty pickers: **Words** (1,300+ across 3 levels), **Sentences** (220+ across 3 levels), and **Stories** (325 short stories across 4 difficulty levels, 977 questions) with topic filtering.
+- **3 practice tracks** with independent difficulty pickers: **Words** (1,300+ across 3 levels), **Sentences** (220+ across 3 levels), and **Stories** (334 short stories across 4 difficulty levels, 1013 questions) with topic filtering.
 - **Sentence completions** (246 exercises) with TTS read-aloud and spaced-repetition mistake tracking.
 - **20 Pronunciation lessons** in 3 categories with Hebrew-letter hints, slow audio, contrast pairs, and a short interactive listening quiz at the end of each lesson.
 - **Flashcards** for words bookmarked from stories, open word mistakes, or random practice sets.

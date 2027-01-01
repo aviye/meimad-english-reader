@@ -901,4 +901,368 @@ export const GRAMMAR_LESSONS: PronLesson[] = [
       },
     ],
   },
+  {
+    id: 'connectors',
+    categoryId: 'grammar',
+    titleHe: 'מילות קישור: איך משפט אחד מחזיק את השני',
+    subtitleHe: 'קישור מספר לך מה היחס בין שני החלקים: תוספת, ניגוד, סיבה או תוצאה.',
+    sections: [
+      {
+        headingHe: 'ארבע משפחות של קישור',
+        bodyHe: [
+          'קישור תוספת מוסיף מידע: and, also, in addition, moreover. הקישור אומר: מה שבא עכשיו ממשיך את מה שהיה.',
+          'קישור ניגוד מכניס הפתעה: but, however, although, even though, on the other hand. הוא אומר: עכשיו יבוא משהו שמתנגד למה שחשבנו.',
+          'קישור סיבה ותוצאה מסביר למה: because, since, as, so, therefore, that is why. because נותן את הסיבה, so נותן את התוצאה - והם לא אותו דבר.',
+          'קישור סדר מארגן את הטקסט: first, then, after that, finally, before, while. הוא עוזר לעקוב אחרי רצף האירועים בטקסט ארוך.',
+        ],
+        groups: [
+          g('תוספת', 'and; also; in addition; moreover'),
+          g('ניגוד', 'but; however; although; even though'),
+          g('סיבה ותוצאה', 'because; since; so; therefore'),
+          g('סדר בזמן', 'first; then; after that; finally'),
+        ],
+        tipHe: 'כשאתה פוגש although או however, דע שהמשך המשפט הולך לסתור את מה שקראת עד כה. זה מכין אותך להבנת הנקרא, לא רק לדקדוק.',
+      },
+      {
+        headingHe: 'איפה כל קישור יושב במשפט',
+        bodyHe: [
+          'because, since, although ו-even though פותחים משפטון וצריכים להמשיך עם נושא ופועל: because it was raining, we stayed home.',
+          'so, therefore ו-however באים בדרך כלל בין שני משפטים, אחרי פסיק: it was raining, so we stayed home.',
+          'but ו-and מחברים שני חלקים שווים, ולכן הם יכולים לשבת באמצע בלי פסיק כשהמשפטים קצרים: I called and he answered.',
+        ],
+        groups: [
+          g('פותחים משפטון', 'because it was late; although she was tired'),
+          g('מחברים בין משפטים', 'it was raining so we stayed; she was tired but she came'),
+        ],
+      },
+      {
+        headingHe: 'שתי טעויות שחוזרות בכל בחינה',
+        bodyHe: [
+          'לא מכפילים קישור. although כבר נותן ניגוד, ולכן לא מוסיפים גם but: although it was cold, we went out - בלי but.',
+          'לא מחליפים בין because ל-so. because מסביר את הסיבה, so מציג את התוצאה. אותו מצב בדיוק, שני כיוונים הפוכים.',
+        ],
+        groups: [
+          g('ניגוד אחד בלבד', 'although it was cold we went out; even though she was tired she finished'),
+          g('סיבה מול תוצאה', 'we stayed because it rained; it rained so we stayed'),
+        ],
+        tipHe: 'בשאלת השלמה, בדוק מה בא לפני הקישור ומה אחריו. אם החלק השני סותר את הראשון - הקישור הוא ניגוד.',
+      },
+    ],
+    mistakesHe: [
+      'להוסיף but אחרי although באותו משפט.',
+      'לבלבל בין because ל-so ולהפוך את כיוון הסיבה והתוצאה.',
+      'לחשוב ש-however מתחבר עם פסיק בלבד כמו but. however פותח משפט חדש או בא אחרי נקודה-פסיק.',
+      'להתעלם מקישור הניגוד ולקרוא את שני החלקים כאילו הם ממשיכים זה את זה.',
+    ],
+    quiz: [
+      {
+        promptHe: 'איזו מילת קישור מתאימה?',
+        sentenceEn: 'It was raining, ___ we stayed at home.',
+        options: ['because', 'so', 'although', 'or'],
+        correctIndex: 1,
+        explanationHe: 'הגשם הוא הסיבה והשהייה בבית היא התוצאה, ולכן so. because היה הופך את הכיוון.',
+      },
+      {
+        promptHe: 'איזו מילת קישור מתאימה?',
+        sentenceEn: '___ she was very tired, she finished the whole project.',
+        options: ['Because', 'Although', 'So', 'Therefore'],
+        correctIndex: 1,
+        explanationHe: 'יש ניגוד בין העייפות לבין סיום הפרויקט, ולכן Although.',
+      },
+      {
+        promptHe: 'מה תפקיד המילה however במשפט?',
+        sentenceEn: 'The room was small. However, it was very comfortable.',
+        options: ['הוספת מידע', 'ניגוד', 'סיבתיות', 'סדר בזמן'],
+        correctIndex: 1,
+        explanationHe: 'however מכניס ניגוד: החדר קטן, אבל נוח. הוא לא מוסיף מידע ולא מסביר סיבה.',
+      },
+      {
+        promptHe: 'איזה משפט כתוב נכון?',
+        sentenceEn: '',
+        options: ['Although it was late, but we kept working.', 'Although it was late, we kept working.', 'Although it was late, so we kept working.', 'Because it was late, although we kept working.'],
+        correctIndex: 1,
+        explanationHe: 'although אינו דורש but ואינו מתחבר עם so. משפט עם קישור ניגוד אחד בלבד.',
+      },
+      {
+        promptHe: 'איזו מילת קישור מתאימה לפתיחת רצף?',
+        sentenceEn: '___ , wash the vegetables. Then cut them into small pieces.',
+        options: ['Finally', 'First', 'However', 'Because'],
+        correctIndex: 1,
+        explanationHe: 'המשך הקטע מתאר שלב שאחרי השלב הראשון, ולכן first. finally היה מתאים לשלב האחרון.',
+      },
+    ],
+  },
+  {
+    id: 'reference',
+    categoryId: 'grammar',
+    titleHe: 'התייחסות בטקסט: למה הכינוי מצביע',
+    subtitleHe: 'שאלת reference שואלת למי או למה חוזרת מילה. יש שיטה פשוטה למצוא את התשובה.',
+    sections: [
+      {
+        headingHe: 'מי חוזר למי',
+        bodyHe: [
+          'בטקסט אנגלי לא חוזרים על שם עצם שוב ושוב. במקומו בא כינוי, או מילת הצבעה כמו this, that, these, those.',
+          'המילה החדשה מצביעה אחורה, כמעט תמיד לשם העצם האחרון שמתאים לה במספר ובמין. ברבים מחפשים שם עצם ברבים, וביחיד - ביחיד.',
+          'לפעמים ההתייחסות היא לרעיון שלם ולא למילה: this shows that, this is why. שם ה-this מתייחס למשפט שלפניו, לא למילה בודדת.',
+        ],
+        groups: [
+          g('כינוי חוזר לשם הקודם', 'The children opened the box. They were excited.; The dog buried the bone and later looked for it.'),
+          g('מילת הצבעה חוזרת לרעיון', 'The team practised every day. This helped them win.; The road was closed. That is why we were late.'),
+        ],
+        tipHe: 'כשאתה עונה על שאלת reference, אל תבחר את השם הראשון בטקסט. בחר את זה שהכינוי ממשיך אותו מבחינת המשמעות.',
+      },
+      {
+        headingHe: 'מילים שמסמנות התייחסות',
+        bodyHe: [
+          'the former מצביע על הראשון מבין שניים שהוזכרו, ו-the latter על השני. כשמופיעים שני שמות במשפט אחד, אלה בדיוק הכלים לחזור אליהם.',
+          'one ו-ones מחליפים שם עצם כדי לא לחזור עליו: I prefer the red shirt to the blue one. ה-one הוא ה-shirt.',
+          'such מצביע על סוג שכבר תואר: such behaviour - התנהגות כמו זו שתוארה קודם.',
+        ],
+        groups: [
+          g('הראשון והשני', 'the former; the latter'),
+          g('מחליפים שם עצם', 'the blue one; the old ones; the new ones'),
+          g('מילות הצבעה', 'this; that; these; those'),
+        ],
+      },
+      {
+        headingHe: 'איך פותרים שאלת reference בשלושה שלבים',
+        bodyHe: [
+          'מצאו את הכינוי במשפט ששאלו עליו. זה שלב אחד, וקל.',
+          'חזרו אחורה לחפש שם עצם שמתאים במספר ובמין. אם יש כמה, בחר את זה שהמשפט ממשיך לדבר עליו.',
+          'בדקו שהתשובה מסתדרת עם כל המשפט. אם ההחלפה יוצרת משפט לא הגיוני, בחרתם את השם הלא נכון.',
+        ],
+        groups: [
+          g('בודקים החלפה', 'Maya met Dana at the station. She was waiting for a bus.; The farmers watered the trees because they were dry.'),
+        ],
+        tipHe: 'בטקסטים עם שני אנשים, שם האדם שמופיע שני במשפט הקודם הוא בדרך כלל זה שהכינוי ממשיך, כי הוא הנושא החדש.',
+      },
+    ],
+    mistakesHe: [
+      'לבחור את השם הראשון בטקסט בלי לבדוק את המשמעות.',
+      'להתעלם מהמספר: כינוי ברבים לא יכול לחזור לשם עצם ביחיד.',
+      'לחשוב ש-this תמיד חוזר למילה האחרונה. לפעמים הוא חוזר לרעיון שלם במשפט.',
+      'לבלבל בין the former ל-the latter.',
+    ],
+    quiz: [
+      {
+        promptHe: 'למי מתייחס הכינוי They?',
+        sentenceEn: 'The students borrowed the new books. They read them all week.',
+        options: ['הספרים', 'התלמידים', 'השבוע', 'המורים'],
+        correctIndex: 1,
+        explanationHe: 'They הוא כינוי נושא ברבים, והנושא של המשפט הקודם הוא The students. הספרים הם המושא (them).',
+      },
+      {
+        promptHe: 'למה מתייחס ה-This?',
+        sentenceEn: 'The village planted trees along the main road. This reduced the summer heat.',
+        options: ['הכביש', 'שתילת העצים', 'הקיץ', 'הכפר'],
+        correctIndex: 1,
+        explanationHe: 'This מתייחס לרעיון של המשפט הקודם - שתילת העצים - וזה מה שהפחית את החום.',
+      },
+      {
+        promptHe: 'במשפט "Two plans were offered: cheaper buses and a new train line. The latter was approved." למה מתייחס The latter?',
+        sentenceEn: 'Two plans were offered: cheaper buses and a new train line. The latter was approved.',
+        options: ['האוטובוסים הזולים', 'קו הרכבת החדש', 'שני התוכניות', 'העירייה'],
+        correctIndex: 1,
+        explanationHe: 'the latter מצביע על השני מבין השניים שהוזכרו, כלומר קו הרכבת החדש.',
+      },
+      {
+        promptHe: 'למה מתייחס ה-one?',
+        sentenceEn: 'I prefer the red shirt to the blue one.',
+        options: ['החולצה הכחולה', 'החולצה האדומה', 'החנות', 'הצבע'],
+        correctIndex: 0,
+        explanationHe: 'one מחליף שם עצם שכבר הוזכר - shirt. הצבע שלפניו הוא blue, ולכן הכוונה לחולצה הכחולה.',
+      },
+      {
+        promptHe: 'למי מתייחס הכינוי She?',
+        sentenceEn: 'Nur met her sister at the market. She was buying fruit for the weekend.',
+        options: ['נור', 'אחותה', 'המוכר', 'השוק'],
+        correctIndex: 0,
+        explanationHe: 'She פותחת משפט חדש ולכן היא הנושא החדש - נור. האחות הופיעה כמושא במשפט הקודם.',
+      },
+    ],
+  },
+  {
+    id: 'modals',
+    categoryId: 'grammar',
+    titleHe: 'פעלים מודאליים: יכול, חייב, כדאי',
+    subtitleHe: 'מודאל לא מספר מה קרה. הוא מספר מה אפשר, מה חייב ומה מומלץ.',
+    sections: [
+      {
+        headingHe: 'המודאלים ומה שכל אחד אומר',
+        bodyHe: [
+          'can ו-could מסמנים יכולת או אפשרות: she can swim, we could leave early.',
+          'must ו-have to מסמנים חובה חזקה: you must wear a helmet, I have to finish today. must not הוא איסור.',
+          'should ו-ought to מסמנים המלצה, לא חובה: you should rest, he ought to apologize.',
+          'may ו-might מסמנים אפשרות חלשה או רשות: it may rain, you may sit here.',
+        ],
+        groups: [
+          g('יכולת ואפשרות', 'she can swim; we could leave early'),
+          g('חובה ואיסור', 'you must wear a helmet; you must not smoke here'),
+          g('המלצה', 'you should rest; he ought to apologize'),
+          g('אפשרות חלשה', 'it may rain; they might arrive late'),
+        ],
+        tipHe: 'אחרי מודאל הפועל תמיד בצורת הבסיס, בלי to ובלי s: she can swim, לא she can swims.',
+      },
+      {
+        headingHe: 'שלילה, שאלה וזמן עבר',
+        bodyHe: [
+          'שלילה: מוסיפים not אחרי המודאל - cannot, must not, should not, may not. בקיצור: cant, mustnt, shouldnt.',
+          'שאלה: המודאל עובר לפני הנושא ואין צורך ב-do: can you swim, must we leave now, should he call.',
+          'לעבר משתמשים במודאל ועוד have ועוד צורת עבר שלישית: could have helped, should have called, must have forgotten.',
+        ],
+        groups: [
+          g('שלילה', 'cannot come; should not worry; must not enter'),
+          g('שאלה', 'can you swim; should he call; must we leave'),
+          g('עבר', 'could have helped; should have called; must have forgotten'),
+        ],
+      },
+      {
+        headingHe: 'must מול have to מול should',
+        bodyHe: [
+          'must הוא חובה שהדובר קובע: you must stop here.',
+          'have to הוא חובה שבאה מבחוץ, מחוק או מנסיבה: I have to wear a uniform at work.',
+          'should הוא עצה. אם המשפט נותן המלצה ולא חובה, should הוא הבחירה הנכונה.',
+        ],
+        groups: [
+          g('חובה מבפנים ומבחוץ', 'you must stop here; I have to wear a uniform'),
+          g('עצה', 'you should drink more water; he should see a doctor'),
+        ],
+        tipHe: 'בשאלת השלמה: אם ההמשך מציע משהו ולא כופה אותו, should. אם מדובר בכלל או בחוק, must או have to.',
+      },
+    ],
+    mistakesHe: [
+      'להוסיף s או to אחרי מודאל: she can swims, must to go.',
+      'לבלבל בין must not (אסור) ל-do not have to (לא חייב).',
+      'להשתמש ב-do בשאלה עם מודאל: do you can swim במקום can you swim.',
+      'לשכוח ש-should הוא המלצה ולא חובה, ואז לפסול אותו במקום שבו הוא דווקא מתאים.',
+    ],
+    quiz: [
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'You ___ wear a seat belt in the front seat. It is the law.',
+        options: ['should', 'must', 'might', 'could'],
+        correctIndex: 1,
+        explanationHe: 'המשפט מדבר על חוק, כלומר חובה חזקה, ולכן must. should היה המלצה בלבד.',
+      },
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'You look tired. You ___ take a short break.',
+        options: ['must', 'should', 'have to', 'may'],
+        correctIndex: 1,
+        explanationHe: 'זו עצה ולא חובה, ולכן should.',
+      },
+      {
+        promptHe: 'איזה משפט כתוב נכון?',
+        sentenceEn: '',
+        options: ['She can swims very well.', 'She can swim very well.', 'She can to swim very well.', 'She cans swim very well.'],
+        correctIndex: 1,
+        explanationHe: 'אחרי מודאל הפועל בצורת הבסיס, בלי s ובלי to.',
+      },
+      {
+        promptHe: 'מה פירוש המשפט You must not park here?',
+        sentenceEn: 'You must not park here.',
+        options: ['אתה לא חייב לחנות כאן', 'אסור לך לחנות כאן', 'כדאי לחנות כאן', 'אפשר לחנות כאן'],
+        correctIndex: 1,
+        explanationHe: 'must not הוא איסור. לא חייב הוא do not have to.',
+      },
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'The road is wet. The driver ___ have seen the sign.',
+        options: ['must', 'should', 'can', 'may'],
+        correctIndex: 0,
+        explanationHe: 'must have seen מבטא הסקה חזקה על העבר: סביר מאוד שהוא ראה. should have seen היה אומר שהיה צריך לראות ולא ראה.',
+      },
+    ],
+  },
+  {
+    id: 'comparisons',
+    categoryId: 'grammar',
+    titleHe: 'השוואות: יותר, פחות והכי',
+    subtitleHe: 'השוואה בין שניים, השוואה בין הרבה, ושתי צורות חריגות שכדאי לזכור.',
+    sections: [
+      {
+        headingHe: 'השוואה בין שניים',
+        bodyHe: [
+          'בתואר קצר מוסיפים er ואחריו than: taller than, faster than, older than.',
+          'בתואר ארוך (שתי הברות ומעלה) מוסיפים more לפניו: more expensive than, more interesting than.',
+          'שם עצם נספר בהשוואה עם more: more books, more students. שם עצם שאינו נספר מקבל less: less water, less time.',
+        ],
+        groups: [
+          g('תואר קצר', 'taller than; faster than; older than'),
+          g('תואר ארוך', 'more expensive than; more interesting than'),
+          g('ספירה וכמות', 'more books; fewer mistakes; less water'),
+        ],
+        tipHe: 'fewer מתאים לדברים שנספרים (fewer cars), less לכמות שאינה נספרת (less traffic). זו טעות נפוצה גם אצל דוברים ילידיים.',
+      },
+      {
+        headingHe: 'השוואה בין הרבה',
+        bodyHe: [
+          'בתואר קצר: the ועוד est - the tallest, the fastest.',
+          'בתואר ארוך: the most - the most expensive, the most important.',
+          'בקבוצה מוגדרת משתמשים ב-of: the tallest of the three. במקום שמדובר בסביבה כללית משתמשים ב-in: the best in the class.',
+        ],
+        groups: [
+          g('תואר קצר', 'the tallest; the fastest; the oldest'),
+          g('תואר ארוך', 'the most expensive; the most important'),
+        ],
+      },
+      {
+        headingHe: 'צורות חריגות והשוואה שווה',
+        bodyHe: [
+          'שלוש צורות חריגות שחייבות להימצא בזיכרון: good - better - the best, bad - worse - the worst, far - farther - the farthest.',
+          'להשוואה שווה משתמשים ב-as ועוד תואר ועוד as: as tall as, as expensive as. לשלילה: not as tall as.',
+          'אפשר גם להשוות בשתי מילים: the same as, different from. אלה צירופים קבועים, ולא מתרגמים אותם מלה במלה.',
+        ],
+        groups: [
+          g('חריגים', 'good better best; bad worse worst; far farther farthest'),
+          g('השוואה שווה', 'as tall as; as expensive as; not as fast as'),
+          g('צירופים קבועים', 'the same as; different from'),
+        ],
+        tipHe: 'אחרי השוואה תמיד than, לא from ולא that: bigger than, more useful than.',
+      },
+    ],
+    mistakesHe: [
+      'לכתוב more taller או more better - מכפילים את ההשוואה.',
+      'להשתמש ב-than אחרי as: as tall than במקום as tall as.',
+      'לבלבל fewer עם less: fewer לדברים שנספרים, less לכמות.',
+      'לשכוח ש-good ו-bad חריגים, ולכתוב gooder או baddest.',
+    ],
+    quiz: [
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'This bag is ___ than the black one.',
+        options: ['expensive', 'more expensive', 'most expensive', 'expensiver'],
+        correctIndex: 1,
+        explanationHe: 'expensive הוא תואר ארוך, ולכן more expensive than.',
+      },
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'She is the ___ student in the class.',
+        options: ['better', 'best', 'good', 'more good'],
+        correctIndex: 1,
+        explanationHe: 'השוואה בין הרבה בקבוצה מוגדרת, והצורה החריגה של good היא best.',
+      },
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'There is ___ traffic today than yesterday.',
+        options: ['fewer', 'less', 'few', 'little'],
+        correctIndex: 1,
+        explanationHe: 'traffic הוא שם עצם שאינו נספר, ולכן less. fewer מתאים לדברים שנספרים.',
+      },
+      {
+        promptHe: 'איזה משפט כתוב נכון?',
+        sentenceEn: '',
+        options: ['My brother is as tall than me.', 'My brother is as tall as me.', 'My brother is more tall as me.', 'My brother is taller as me.'],
+        correctIndex: 1,
+        explanationHe: 'השוואה שווה נבנית as tall as. taller דורש than.',
+      },
+      {
+        promptHe: 'מהי הצורה הנכונה?',
+        sentenceEn: 'This was the ___ day of the whole trip.',
+        options: ['worse', 'worst', 'bad', 'more bad'],
+        correctIndex: 1,
+        explanationHe: 'השוואה בין הרבה, והצורה החריגה של bad היא the worst.',
+      },
+    ],
+  },
 ];

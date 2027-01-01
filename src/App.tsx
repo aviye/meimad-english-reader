@@ -1676,6 +1676,35 @@ export default function App() {
     }));
   }, []);
 
+  /** Opens one of the course texts straight in the reader, from the course tab. */
+  const handleOpenCourseText = useCallback(
+    (storyId: string) => {
+      const story = ALL_STORIES.find((s) => s.id === storyId);
+      if (!story) return;
+      stopAudio();
+      setLessonsOpen(false);
+      setCurrentExercise(null);
+      exercisesInRowRef.current = 0;
+      reviewRef.current = null;
+      setReviewUi(null);
+      storyReviewRef.current = null;
+      setStoryReviewUi(null);
+      setIsReviewMode(false);
+      setPeekingStory(false);
+      setIsRestingView(false);
+      setIsTimerPaused(false);
+      setSummaryOpen(false);
+      setCurrentStory(preparePresentedStory(story));
+      setQuestionIndex(0);
+      setStoryResults([]);
+      setOutcome({ status: 'unanswered' });
+      setRemainingSeconds(persisted.settings.timerSeconds);
+      setStoryChangedNotice(true);
+      markStorySeen(story.id);
+    },
+    [stopAudio, persisted.settings.timerSeconds, markStorySeen]
+  );
+
   const handleMarkLessonOpened = useCallback((id: string) => {
     setPersisted((prev) =>
       prev.lessons.opened[id]
@@ -2355,6 +2384,7 @@ export default function App() {
             progress={persisted.lessons}
             onMarkOpened={handleMarkLessonOpened}
             onQuizPassed={handleLessonQuizPassed}
+            onOpenText={handleOpenCourseText}
             onClose={() => setLessonsOpen(false)}
           />
         )}
